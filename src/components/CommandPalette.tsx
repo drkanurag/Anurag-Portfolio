@@ -162,25 +162,31 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     optionRefs.current[activeIndex]?.scrollIntoView?.({ block: 'nearest' });
   }, [activeIndex, isOpen]);
 
-  const handleKeyDown = (event: React.KeyboardEvent) => {
+  const handleDialogKeyDown = (event: React.KeyboardEvent<HTMLDialogElement>) => {
     if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
       onClose();
-      return;
     }
+  };
 
+  const handleInputKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.nativeEvent.isComposing) return;
     if (actions.length === 0) return;
 
-    if (event.key === 'ArrowDown') {
-      event.preventDefault();
-      setActiveIndex((index) => (index + 1) % actions.length);
-    } else if (event.key === 'ArrowUp') {
-      event.preventDefault();
-      setActiveIndex((index) => (index - 1 + actions.length) % actions.length);
-    } else if (event.key === 'Enter') {
-      event.preventDefault();
-      actions[activeIndex]?.onSelect();
+    switch (event.key) {
+      case 'ArrowDown':
+        event.preventDefault();
+        setActiveIndex((index) => (index + 1) % actions.length);
+        break;
+      case 'ArrowUp':
+        event.preventDefault();
+        setActiveIndex((index) => (index - 1 + actions.length) % actions.length);
+        break;
+      case 'Enter':
+        event.preventDefault();
+        actions[activeIndex]?.onSelect();
+        break;
     }
   };
 
@@ -194,6 +200,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     <dialog
       ref={dialogRef}
       aria-labelledby="command-palette-title"
+      onKeyDown={handleDialogKeyDown}
       onCancel={(e) => {
         e.preventDefault();
         onClose();
@@ -201,7 +208,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       onClick={handleBackdropClick}
       className="w-[min(92vw,42rem)] p-0 rounded-2xl bg-surface-card text-text-primary border border-border-glass shadow-2xl overflow-hidden m-auto"
     >
-      <div onKeyDown={handleKeyDown}>
+      <div>
         <h2 id="command-palette-title" className="sr-only">
           Search Portfolio
         </h2>
@@ -218,6 +225,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             aria-activedescendant={actions[activeIndex]?.id}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={handleInputKeyDown}
             placeholder="Search projects, skills, technologies, research, or sections..."
             className="w-full bg-transparent text-sm text-text-primary placeholder:text-text-muted focus:outline-none"
           />

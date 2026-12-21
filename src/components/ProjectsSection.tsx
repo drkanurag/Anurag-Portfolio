@@ -7,7 +7,7 @@ import {
   filterProjectsCatalogue,
   ProjectSortOption,
 } from '../lib/catalogueEngine';
-import { buildProjectHref } from '../lib/routing';
+import { buildStaticProjectUrl } from '../lib/routing';
 import { getSafeExternalUrl } from '../lib/urlValidation';
 import { ProjectDomain, ProjectSlug } from '../types/portfolio';
 import { GithubIcon as Github } from './BrandIcons';
@@ -138,8 +138,9 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({
 
                       <h3 className="font-display text-xl sm:text-2xl font-bold text-text-primary">
                         <a
-                          href={buildProjectHref(project.slug)}
+                          href={buildStaticProjectUrl(project.slug)}
                           onClick={(e) => {
+                            if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
                             e.preventDefault();
                             onOpenCaseStudy(project.slug);
                           }}
@@ -180,8 +181,9 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({
 
                     <div className="flex flex-wrap items-center gap-2.5 pt-1">
                       <a
-                        href={buildProjectHref(project.slug)}
+                        href={buildStaticProjectUrl(project.slug)}
                         onClick={(e) => {
+                          if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
                           e.preventDefault();
                           onOpenCaseStudy(project.slug);
                         }}
@@ -482,8 +484,9 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({
 
                       <h3 className="font-display text-lg font-bold text-text-primary">
                         <a
-                          href={buildProjectHref(project.slug)}
+                          href={buildStaticProjectUrl(project.slug)}
                           onClick={(e) => {
+                            if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
                             e.preventDefault();
                             onOpenCaseStudy(project.slug);
                           }}
@@ -514,8 +517,9 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({
 
                       <div className="flex items-center justify-between pt-3 border-t border-border-glass text-xs">
                         <a
-                          href={buildProjectHref(project.slug)}
+                          href={buildStaticProjectUrl(project.slug)}
                           onClick={(e) => {
+                            if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
                             e.preventDefault();
                             onOpenCaseStudy(project.slug);
                           }}

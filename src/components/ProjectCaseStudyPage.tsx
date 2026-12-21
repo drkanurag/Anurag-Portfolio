@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useEffect, useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -8,19 +8,13 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { PROJECT_SUMMARIES } from '../data/projectSummaries';
-import { buildProjectHref } from '../lib/routing';
+import { buildStaticProjectUrl } from '../lib/routing';
 import { getSafeExternalUrl } from '../lib/urlValidation';
 import { Project, ProjectSlug } from '../types/portfolio';
 import { GithubIcon as Github } from './BrandIcons';
 import { CaseStudyEngineering } from './CaseStudyEngineering';
-import { ErrorBoundary } from './ErrorBoundary';
 import { EvidenceBadge } from './EvidenceBadge';
-
-const InteractiveProjectLab = lazy(() =>
-  import('./InteractiveProjectLab').then((module) => ({
-    default: module.InteractiveProjectLab,
-  }))
-);
+import { InteractiveProjectLab } from './InteractiveProjectLab';
 
 interface ProjectCaseStudyPageProps {
   project: Project;
@@ -28,6 +22,7 @@ interface ProjectCaseStudyPageProps {
   reducedMotion: boolean;
   onClose: () => void;
   onSelectProject: (slug: ProjectSlug) => void;
+  onNavigateSection: (slug: ProjectSlug, sectionId: string) => void;
 }
 
 const TOC_ITEMS = [
@@ -40,12 +35,17 @@ const TOC_ITEMS = [
   { id: 'cs-limitations', label: 'Limitations & Roadmap' },
 ];
 
+function isPlainLeftClick(e: React.MouseEvent<HTMLAnchorElement>): boolean {
+  return e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
+}
+
 export const ProjectCaseStudyPage: React.FC<ProjectCaseStudyPageProps> = ({
   project,
   section,
   reducedMotion,
   onClose,
   onSelectProject,
+  onNavigateSection,
 }) => {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const currentIndex = PROJECT_SUMMARIES.findIndex((p) => p.slug === project.slug);
@@ -58,14 +58,14 @@ export const ProjectCaseStudyPage: React.FC<ProjectCaseStudyPageProps> = ({
       ? PROJECT_SUMMARIES[currentIndex + 1]
       : PROJECT_SUMMARIES[0];
 
-  // Focus heading on new project load
+  // Focus heading on new project load (only when no specific section anchor is active)
   useEffect(() => {
     if (section) return;
     headingRef.current?.focus({ preventScroll: true });
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, [project.slug, section]);
 
-  // Route-preserving section scroll when ?section=... is specified
+  // Scroll to active section whenever section changes
   useEffect(() => {
     if (!section) return;
     const target = document.getElementById(section);
@@ -78,16 +78,15 @@ export const ProjectCaseStudyPage: React.FC<ProjectCaseStudyPageProps> = ({
   }, [project.slug, section, reducedMotion]);
 
   const handleTocClick = (e: React.MouseEvent<HTMLAnchorElement>, sectionId: string) => {
+    if (!isPlainLeftClick(e)) return;
     e.preventDefault();
-    const nextHref = buildProjectHref(project.slug, sectionId);
-    window.history.replaceState(window.history.state, '', nextHref);
-    const el = document.getElementById(sectionId);
-    if (el) {
-      el.scrollIntoView({
-        behavior: reducedMotion ? 'auto' : 'smooth',
-        block: 'start',
-      });
-    }
+    onNavigateSection(project.slug, sectionId);
+  };
+
+  const handleProjectClick = (e: React.MouseEvent<HTMLAnchorElement>, slug: ProjectSlug) => {
+    if (!isPlainLeftClick(e)) return;
+    e.preventDefault();
+    onSelectProject(slug);
   };
 
   const { caseStudy } = project;
@@ -100,7 +99,6 @@ export const ProjectCaseStudyPage: React.FC<ProjectCaseStudyPageProps> = ({
   return (
     <div className="pb-20 min-h-screen bg-surface-base">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
-        {/* Breadcrumb & Prev/Next */}
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4 mb-6 border-b border-border-glass">
           <div className="flex items-center gap-2 text-xs text-text-muted min-w-0">
             <button
@@ -117,21 +115,15 @@ export const ProjectCaseStudyPage: React.FC<ProjectCaseStudyPageProps> = ({
 
           <div className="flex items-center gap-2 text-xs">
             <a
-              href={buildProjectHref(prevProject.slug)}
-              onClick={(e) => {
-                e.preventDefault();
-                onSelectProject(prevProject.slug);
-              }}
+              href={buildStaticProjectUrl(prevProject.slug)}
+              onClick={(e) => handleProjectClick(e, prevProject.slug)}
               className="px-2.5 py-1.5 rounded-lg bg-surface-card border border-border-glass text-text-muted hover:text-text-primary hover:border-primary-container transition-colors truncate max-w-[140px] sm:max-w-none"
             >
               ← {prevProject.shortTitle}
             </a>
             <a
-              href={buildProjectHref(nextProject.slug)}
-              onClick={(e) => {
-                e.preventDefault();
-                onSelectProject(nextProject.slug);
-              }}
+              href={buildStaticProjectUrl(nextProject.slug)}
+              onClick={(e) => handleProjectClick(e, nextProject.slug)}
               className="px-2.5 py-1.5 rounded-lg bg-surface-card border border-border-glass text-text-muted hover:text-text-primary hover:border-primary-container transition-colors truncate max-w-[140px] sm:max-w-none"
             >
               {nextProject.shortTitle} →
@@ -147,22 +139,25 @@ export const ProjectCaseStudyPage: React.FC<ProjectCaseStudyPageProps> = ({
                 On This Page
               </p>
               <ul className="space-y-1.5 text-xs">
-                {TOC_ITEMS.map((item) => (
-                  <li key={item.id}>
-                    <a
-                      href={buildProjectHref(project.slug, item.id)}
-                      onClick={(e) => handleTocClick(e, item.id)}
-                      aria-current={section === item.id ? 'location' : undefined}
-                      className={`block py-1 px-2 rounded-md transition-colors ${
-                        section === item.id
-                          ? 'bg-primary-container/10 text-primary-container font-medium'
-                          : 'text-text-muted hover:text-primary-container hover:bg-surface-elevated'
-                      }`}
-                    >
-                      {item.label}
-                    </a>
-                  </li>
-                ))}
+                {TOC_ITEMS.map((item) => {
+                  const active = (section || 'cs-summary') === item.id;
+                  return (
+                    <li key={item.id}>
+                      <a
+                        href={buildStaticProjectUrl(project.slug, item.id)}
+                        onClick={(e) => handleTocClick(e, item.id)}
+                        aria-current={active ? 'location' : undefined}
+                        className={`block py-1 px-2 rounded-md transition-colors ${
+                          active
+                            ? 'bg-primary-container/10 text-primary-container font-medium'
+                            : 'text-text-muted hover:text-primary-container hover:bg-surface-elevated'
+                        }`}
+                      >
+                        {item.label}
+                      </a>
+                    </li>
+                  );
+                })}
               </ul>
             </nav>
           </aside>
@@ -174,16 +169,24 @@ export const ProjectCaseStudyPage: React.FC<ProjectCaseStudyPageProps> = ({
               aria-label="Case study sections"
               className="lg:hidden flex gap-2 overflow-x-auto pb-2"
             >
-              {TOC_ITEMS.map((item) => (
-                <a
-                  key={item.id}
-                  href={buildProjectHref(project.slug, item.id)}
-                  onClick={(e) => handleTocClick(e, item.id)}
-                  className="px-3 py-1.5 rounded-full bg-surface-card border border-border-glass text-xs text-text-muted whitespace-nowrap hover:text-primary-container"
-                >
-                  {item.label}
-                </a>
-              ))}
+              {TOC_ITEMS.map((item) => {
+                const active = (section || 'cs-summary') === item.id;
+                return (
+                  <a
+                    key={item.id}
+                    href={buildStaticProjectUrl(project.slug, item.id)}
+                    onClick={(e) => handleTocClick(e, item.id)}
+                    aria-current={active ? 'location' : undefined}
+                    className={`px-3 py-1.5 rounded-full border text-xs whitespace-nowrap ${
+                      active
+                        ? 'bg-primary-container text-on-accent border-primary-container font-medium'
+                        : 'bg-surface-card border-border-glass text-text-muted hover:text-primary-container'
+                    }`}
+                  >
+                    {item.label}
+                  </a>
+                );
+              })}
             </nav>
 
             {/* Executive Summary */}
@@ -225,7 +228,6 @@ export const ProjectCaseStudyPage: React.FC<ProjectCaseStudyPageProps> = ({
                 </div>
               )}
 
-              {/* Evidence-Backed Metrics Strip */}
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 mt-6 pt-6 border-t border-border-glass">
                 {project.heroMetrics.map((m) => {
                   const evidenceHref = getSafeExternalUrl(m.evidenceUrl);
@@ -266,7 +268,6 @@ export const ProjectCaseStudyPage: React.FC<ProjectCaseStudyPageProps> = ({
                 })}
               </div>
 
-              {/* Action links */}
               <div className="mt-6 pt-5 border-t border-border-glass flex flex-wrap items-center gap-2.5">
                 {liveUrl && (
                   <a
@@ -326,36 +327,18 @@ export const ProjectCaseStudyPage: React.FC<ProjectCaseStudyPageProps> = ({
               </div>
             </header>
 
-            {/* Interactive Lab */}
             <section id="cs-demo" className="scroll-mt-24">
               <p className="text-xs font-semibold uppercase tracking-wider text-primary-container mb-3">
                 Interactive Demonstration
               </p>
-              <ErrorBoundary
-                fallbackTitle="Interactive demo failed to load"
-                resetKey={project.slug}
-              >
-                <Suspense
-                  fallback={
-                    <div
-                      role="status"
-                      className="card-surface rounded-2xl p-6 text-center text-xs text-text-muted"
-                    >
-                      Loading interactive demonstration...
-                    </div>
-                  }
-                >
-                  <InteractiveProjectLab
-                    key={project.slug}
-                    demoType={project.interactiveDemoType}
-                    patternName={caseStudy.architecture.patternName}
-                    summary={caseStudy.architecture.summary}
-                  />
-                </Suspense>
-              </ErrorBoundary>
+              <InteractiveProjectLab
+                key={project.slug}
+                demoType={project.interactiveDemoType}
+                patternName={caseStudy.architecture.patternName}
+                summary={caseStudy.architecture.summary}
+              />
             </section>
 
-            {/* Problem & Solution */}
             <div id="cs-problem" className="grid grid-cols-1 md:grid-cols-2 gap-6 scroll-mt-24">
               <section className="card-surface rounded-2xl p-6">
                 <p className="text-xs font-semibold uppercase tracking-wider text-accent-warning mb-1">
@@ -404,7 +387,6 @@ export const ProjectCaseStudyPage: React.FC<ProjectCaseStudyPageProps> = ({
               </section>
             </div>
 
-            {/* Architecture */}
             <section
               id="cs-architecture"
               className="card-surface rounded-2xl p-6 sm:p-8 scroll-mt-24"
@@ -466,7 +448,6 @@ export const ProjectCaseStudyPage: React.FC<ProjectCaseStudyPageProps> = ({
               </div>
             </section>
 
-            {/* Technical Decisions */}
             <section
               id="cs-decisions"
               className="card-surface rounded-2xl p-6 sm:p-8 scroll-mt-24"
@@ -501,7 +482,6 @@ export const ProjectCaseStudyPage: React.FC<ProjectCaseStudyPageProps> = ({
               </div>
             </section>
 
-            {/* Challenges & Evidence */}
             <div id="cs-challenges" className="grid grid-cols-1 xl:grid-cols-12 gap-6 scroll-mt-24">
               <section className="xl:col-span-7 card-surface rounded-2xl p-6">
                 <p className="text-xs font-semibold uppercase tracking-wider text-accent-warning mb-1">
@@ -599,7 +579,6 @@ export const ProjectCaseStudyPage: React.FC<ProjectCaseStudyPageProps> = ({
 
             <CaseStudyEngineering caseStudy={caseStudy} />
 
-            {/* Limitations & Roadmap */}
             <section
               id="cs-limitations"
               className="card-surface rounded-2xl p-6 sm:p-8 scroll-mt-24"
@@ -659,7 +638,6 @@ export const ProjectCaseStudyPage: React.FC<ProjectCaseStudyPageProps> = ({
               </div>
             </section>
 
-            {/* Footer Prev/Next */}
             <div className="pt-6 border-t border-border-glass flex flex-wrap items-center justify-between gap-4">
               <button
                 type="button"
@@ -671,11 +649,8 @@ export const ProjectCaseStudyPage: React.FC<ProjectCaseStudyPageProps> = ({
               </button>
 
               <a
-                href={buildProjectHref(nextProject.slug)}
-                onClick={(e) => {
-                  e.preventDefault();
-                  onSelectProject(nextProject.slug);
-                }}
+                href={buildStaticProjectUrl(nextProject.slug)}
+                onClick={(e) => handleProjectClick(e, nextProject.slug)}
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-primary-container text-on-accent text-xs font-semibold hover:opacity-90 transition-opacity"
               >
                 <span>Next: {nextProject.shortTitle}</span>

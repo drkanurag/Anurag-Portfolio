@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { BookOpen, Check, Copy, Download, ExternalLink } from 'lucide-react';
 import { BLUME_RESEARCH_DATA } from '../data/research';
 import { copyToClipboard } from '../lib/contact';
-import { buildProjectHref } from '../lib/routing';
+import { buildStaticProjectUrl } from '../lib/routing';
 import { ProjectSlug } from '../types/portfolio';
 
 interface ResearchSectionProps {
@@ -60,8 +60,9 @@ export const ResearchSection: React.FC<ResearchSectionProps> = ({ onOpenCaseStud
             </a>
 
             <a
-              href={buildProjectHref('blume-research')}
+              href={buildStaticProjectUrl('blume-research')}
               onClick={(e) => {
+                if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
                 e.preventDefault();
                 onOpenCaseStudy('blume-research');
               }}

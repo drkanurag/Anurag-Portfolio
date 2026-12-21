@@ -83,11 +83,15 @@ export const AetherLab: React.FC = () => {
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-3 text-xs">
         <div className="p-3 rounded-lg bg-surface-elevated border border-border-glass">
           <div className="text-text-muted">Cache Hits</div>
-          <div className="font-mono text-lg font-bold text-accent-success">{stats.hits}</div>
+          <div data-testid="lru-cache-hits" className="font-mono text-lg font-bold text-accent-success">
+            {stats.hits}
+          </div>
         </div>
         <div className="p-3 rounded-lg bg-surface-elevated border border-border-glass">
           <div className="text-text-muted">Cache Misses</div>
-          <div className="font-mono text-lg font-bold text-accent-warning">{stats.misses}</div>
+          <div data-testid="lru-cache-misses" className="font-mono text-lg font-bold text-accent-warning">
+            {stats.misses}
+          </div>
         </div>
         <div className="p-3 rounded-lg bg-surface-elevated border border-border-glass">
           <div className="text-text-muted">Dry-Bulb Temp</div>
@@ -100,10 +104,17 @@ export const AetherLab: React.FC = () => {
       </div>
 
       <div className="p-3 rounded-lg bg-surface-elevated border border-border-glass text-xs space-y-1">
-        <div className="font-mono text-text-primary">{status}</div>
+        <div
+          role="status"
+          aria-live="polite"
+          data-testid="lru-operation-status"
+          className="font-mono text-text-primary"
+        >
+          {status}
+        </div>
         <div className="text-text-muted">
           Entries (MRU → LRU):{' '}
-          <span className="font-mono text-text-primary">
+          <span data-testid="lru-cache-order" className="font-mono text-text-primary">
             {stats.keys.length > 0 ? stats.keys.join(' → ') : '(empty)'}
           </span>
         </div>

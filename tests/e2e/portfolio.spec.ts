@@ -1,28 +1,21 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
-test('homepage renders and passes serious/critical axe checks in dark and light themes', async ({
-  page,
-}) => {
-  await page.goto('./');
-  await expect(page.locator('h1')).toBeVisible();
+for (const theme of ['dark', 'light'] as const) {
+  test(`homepage passes accessibility checks in ${theme} mode`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await page.goto('./');
 
-  const darkResults = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
-  const darkSevere = darkResults.violations.filter(
-    (v) => v.impact === 'critical' || v.impact === 'serious'
-  );
-  expect(darkSevere).toEqual([]);
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    await expect(page.locator('h1')).toBeVisible();
 
-  // Switch system -> light via theme button
-  await page.getByRole('button', { name: /theme:/i }).click();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-
-  const lightResults = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
-  const lightSevere = lightResults.violations.filter(
-    (v) => v.impact === 'critical' || v.impact === 'serious'
-  );
-  expect(lightSevere).toEqual([]);
-});
+    const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
+    const severe = results.violations.filter(
+      (violation) => violation.impact === 'critical' || violation.impact === 'serious'
+    );
+    expect(severe).toEqual([]);
+  });
+}
 
 test('restores filters from a shared catalogue URL and persists across reload', async ({
   page,
@@ -49,20 +42,56 @@ test('skip link preserves case-study route and moves focus to main content', asy
   await expect(page.locator('#main-content')).toBeFocused();
 });
 
-test('command palette closes on single Escape even with zero search results', async ({ page }) => {
+test('command palette closes on single Escape with zero results and restores focus', async ({
+  page,
+}) => {
   await page.goto('./');
-  await page.getByRole('button', { name: /search portfolio/i }).click();
+  const trigger = page.getByRole('button', { name: /search portfolio/i });
+  await trigger.click();
 
-  const dialog = page.getByRole('dialog');
+  const dialog = page.getByRole('dialog', { name: 'Search Portfolio' });
   await expect(dialog).toBeVisible();
 
-  await page
+  await dialog
     .getByRole('combobox', { name: /search projects, technologies, research, and sections/i })
     .fill('nonexistent-xyz-999');
-  await expect(page.getByText('No matching results')).toBeVisible();
+
+  const results = dialog.getByRole('listbox', { name: 'Search results' });
+  await expect(results.getByText('No matching results', { exact: true })).toBeVisible();
+  await expect(dialog.getByRole('status')).toHaveText('No matching results');
 
   await page.keyboard.press('Escape');
   await expect(dialog).not.toBeVisible();
+  await expect(trigger).toBeFocused();
+});
+
+test('keyboard activation of search close button does not navigate', async ({ page }) => {
+  await page.goto('./');
+  const originalUrl = page.url();
+
+  await page.getByRole('button', { name: /search portfolio/i }).click();
+  const dialog = page.getByRole('dialog', { name: 'Search Portfolio' });
+
+  await dialog.getByRole('button', { name: 'Close search dialog' }).focus();
+  await page.keyboard.press('Enter');
+
+  await expect(dialog).not.toBeVisible();
+  await expect(page).toHaveURL(originalUrl);
+});
+
+test('command palette transfers focus cleanly to résumé modal', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: /search portfolio/i }).click();
+
+  const searchDialog = page.getByRole('dialog', { name: 'Search Portfolio' });
+  await searchDialog
+    .getByRole('combobox', { name: /search projects, technologies, research, and sections/i })
+    .fill('resume');
+  await searchDialog.getByRole('option', { name: /view résumé/i }).click();
+
+  const resumeDialog = page.getByRole('dialog', { name: /anurag podder — résumé/i });
+  await expect(searchDialog).not.toBeVisible();
+  await expect(resumeDialog).toBeVisible();
 });
 
 test('catalogue handles zero results and clears all filters atomically', async ({ page }) => {
@@ -102,15 +131,53 @@ for (const width of [320, 375, 390, 768, 1024, 1280, 1440, 1920]) {
   });
 }
 
-test('case study navigation, static entry page, mobile header, and 404 route', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('./#/projects/roadvision-ai');
+test('case study TOC updates aria-current and persists section on reload', async ({ page }) => {
+  await page.goto('./projects/roadvision-ai/');
   await expect(page.locator('h1')).toContainText('RoadVision AI');
 
-  // Verify static prerendered entry page also loads cleanly
+  const toc = page.getByRole('navigation', { name: 'Case study contents' });
+  const archLink = toc.getByRole('link', { name: 'Architecture' });
+  await archLink.click();
+
+  await expect(archLink).toHaveAttribute('aria-current', 'location');
+  await expect(page).toHaveURL(/section=cs-architecture/);
+
+  await page.reload();
+  await expect(toc.getByRole('link', { name: 'Architecture' })).toHaveAttribute(
+    'aria-current',
+    'location'
+  );
+});
+
+test('static project entry hydrates interactively and navigates cleanly across routes', async ({
+  page,
+}) => {
+  // Static entry -> interactive theme control proves JS mounted (not just prerendered HTML)
   await page.goto('./projects/drishya-ai-labs/');
   await expect(page.locator('h1')).toContainText('Drishya Plant Intelligence');
+  await page.getByRole('button', { name: /theme:/i }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 
+  // Navigate to another project
+  await page.getByRole('link', { name: /next:/i }).click();
+  await expect(page.locator('h1')).toContainText('RoadVision AI');
+
+  // Return to homepage catalogue
+  await page.getByRole('button', { name: /all projects|projects/i }).first().click();
+  await expect(page.locator('h1')).toContainText(/reliable AI systems/i);
+
+  // Homepage -> Filtered catalogue -> Project -> Back restores filters
+  await page.goto('./#catalogue?domain=Android+%26+Desktop&q=Speedometer');
+  const search = page.getByRole('searchbox', { name: /search projects/i });
+  await expect(search).toHaveValue('Speedometer');
+  await page.getByRole('link', { name: 'Speedometer', exact: true }).click();
+  await expect(page.locator('h1')).toContainText('Speedometer');
+  await page.getByRole('button', { name: /all projects|back/i }).first().click();
+  await expect(page.getByRole('searchbox', { name: /search projects/i })).toHaveValue(
+    'Speedometer'
+  );
+
+  // 404 route check
   await page.goto('./#/projects/does-not-exist');
   await expect(page.getByText('Project page not found')).toBeVisible();
 });
@@ -133,7 +200,9 @@ test('contact form rejects malformed email without calling endpoint', async ({ p
   await page.getByRole('button', { name: /send message/i }).click();
 
   expect(called).toBe(false);
-  const isInvalid = await page.locator('#contact_email').evaluate((el) => !(el as HTMLInputElement).validity.valid);
+  const isInvalid = await page
+    .locator('#contact_email')
+    .evaluate((el) => !(el as HTMLInputElement).validity.valid);
   expect(isInvalid).toBe(true);
 });
 
@@ -154,11 +223,51 @@ test('contact form submits cleanly with mocked network response', async ({ page 
   await expect(page.getByRole('status').filter({ hasText: 'Thank you' })).toBeVisible();
 });
 
-test('interactive LRU cache lab tracks real hits and misses', async ({ page }) => {
+test('LRU cache correctly records hits, misses, eviction, MRU order, and reset', async ({
+  page,
+}) => {
   await page.goto('./#/projects/aether-weather');
   await expect(page.locator('h1')).toContainText('AETHER');
-  await page.getByRole('button', { name: 'Manipal, IN' }).click();
-  await expect(page.getByText(/CACHE MISS/i)).toBeVisible();
-  await page.getByRole('button', { name: 'Manipal, IN' }).click();
-  await expect(page.getByText(/CACHE HIT/i)).toBeVisible();
+
+  const status = page.getByTestId('lru-operation-status');
+  const hits = page.getByTestId('lru-cache-hits');
+  const misses = page.getByTestId('lru-cache-misses');
+  const order = page.getByTestId('lru-cache-order');
+
+  const manipal = page.getByRole('button', { name: 'Manipal, IN', exact: true });
+  const delhi = page.getByRole('button', { name: 'New Delhi, IN', exact: true });
+  const bengaluru = page.getByRole('button', { name: 'Bengaluru, IN', exact: true });
+  const reset = page.getByRole('button', { name: 'Reset Cache', exact: true });
+
+  await manipal.click();
+  await expect(status).toHaveText(/^CACHE MISS —/);
+  await expect(misses).toHaveText('1');
+  await expect(hits).toHaveText('0');
+  await expect(order).toHaveText('Manipal, IN');
+
+  await manipal.click();
+  await expect(status).toHaveText(/^CACHE HIT —/);
+  await expect(hits).toHaveText('1');
+
+  await delhi.click();
+  await expect(status).toHaveText(/^CACHE MISS —/);
+  await expect(misses).toHaveText('2');
+  await expect(order).toHaveText('New Delhi, IN → Manipal, IN');
+
+  // Capacity is 2: inserting Bengaluru evicts LRU (Manipal)
+  await bengaluru.click();
+  await expect(status).toHaveText(/evicted "Manipal, IN"/);
+  await expect(misses).toHaveText('3');
+  await expect(order).toHaveText('Bengaluru, IN → New Delhi, IN');
+
+  // Manipal is now a miss again
+  await manipal.click();
+  await expect(status).toHaveText(/evicted "New Delhi, IN"/);
+  await expect(misses).toHaveText('4');
+
+  // Reset clears stats and entries
+  await reset.click();
+  await expect(hits).toHaveText('0');
+  await expect(misses).toHaveText('0');
+  await expect(order).toHaveText('(empty)');
 });

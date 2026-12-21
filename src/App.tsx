@@ -16,7 +16,8 @@ import { STATIC_NAV_ROUTES } from './lib/catalogueEngine';
 import { loadProjectDetails } from './lib/projectLoader';
 import {
   buildCatalogueHref,
-  buildProjectHref,
+  buildHomeUrl,
+  buildStaticProjectUrl,
   CatalogueFilters,
   DEFAULT_CATALOGUE_FILTERS,
   parsePortfolioRoute,
@@ -59,7 +60,7 @@ function readCurrentRoute(): PortfolioRoute {
   if (typeof window === 'undefined') {
     return parsePortfolioRoute('');
   }
-  return parsePortfolioRoute(window.location.hash, window.location.pathname);
+  return parsePortfolioRoute(window.location.hash, window.location.pathname, window.location.search);
 }
 
 export function App() {
@@ -68,18 +69,21 @@ export function App() {
   const [activeModal, setActiveModal] = useState<ActiveModal>(null);
   const [loadedProject, setLoadedProject] = useState<Project | null>(null);
   const [projectLoadError, setProjectLoadError] = useState<string | null>(null);
+  const [projectLoadAttempt, setProjectLoadAttempt] = useState<number>(0);
   const [themeOverride, setThemeOverride] = useState<'light' | 'dark' | null>(readThemeOverride);
   const [motionOverride, setMotionOverride] = useState<'reduced' | 'normal' | null>(
     readMotionOverride
   );
 
-  // Preserve last catalogue URL and scroll Y when navigating into a case study
+  // Preserve last catalogue URL, scroll Y, and trigger link for clean return focus
   const lastCatalogueHashRef = useRef<string>('#catalogue');
   const lastScrollYRef = useRef<number>(0);
+  const lastProjectTriggerRef = useRef<HTMLElement | null>(null);
   const pendingScrollTargetRef = useRef<string | null>(
     route.type === 'home' && route.section !== 'hero' ? route.section : null
   );
   const restoreScrollRef = useRef<number | null>(null);
+  const restoreTriggerFocusRef = useRef<boolean>(false);
 
   const systemLight = useSystemPreference('(prefers-color-scheme: light)');
   const systemReducedMotion = useSystemPreference('(prefers-reduced-motion: reduce)');
@@ -91,7 +95,6 @@ export function App() {
   const themePreference: ThemePreference = themeOverride ?? 'system';
   const motionPreference: MotionPreference = motionOverride ?? 'system';
 
-  // Persist ONLY explicit user overrides (never overwrite OS defaults silently)
   useEffect(() => {
     document.documentElement.dataset.theme = resolvedTheme;
     const meta = document.getElementById('meta-theme-color');
@@ -122,10 +125,13 @@ export function App() {
     }
   }, [reducedMotion, motionOverride]);
 
-  // Synchronize route on browser back/forward and hash changes
   useEffect(() => {
     const syncRoute = () => {
-      const next = parsePortfolioRoute(window.location.hash, window.location.pathname);
+      const next = parsePortfolioRoute(
+        window.location.hash,
+        window.location.pathname,
+        window.location.search
+      );
       setRoute(next);
       if (next.type === 'home') {
         if (next.section === 'catalogue') {
@@ -145,9 +151,11 @@ export function App() {
     };
   }, []);
 
-  // Load full project details lazily whenever a case-study route is active
+  const activeProjectSlug = route.type === 'project' ? route.project.slug : null;
+
+  // Load full project details ONLY when slug changes (not on section anchor changes!)
   useEffect(() => {
-    if (route.type !== 'project') {
+    if (!activeProjectSlug) {
       setLoadedProject(null);
       setProjectLoadError(null);
       return;
@@ -156,7 +164,7 @@ export function App() {
     let cancelled = false;
     setProjectLoadError(null);
 
-    loadProjectDetails(route.project.slug)
+    loadProjectDetails(activeProjectSlug)
       .then((proj) => {
         if (!cancelled) {
           setLoadedProject(proj);
@@ -173,9 +181,9 @@ export function App() {
     return () => {
       cancelled = true;
     };
-  }, [route]);
+  }, [activeProjectSlug, projectLoadAttempt]);
 
-  // Scroll to destination section or restore saved scroll position after home view mounts
+  // Restore scroll/focus or scroll to destination section after home view mounts
   useEffect(() => {
     if (route.type !== 'home') return;
 
@@ -184,25 +192,32 @@ export function App() {
         window.scrollTo({ top: restoreScrollRef.current, behavior: 'auto' });
         restoreScrollRef.current = null;
         pendingScrollTargetRef.current = null;
-        return;
+      } else {
+        const targetId = pendingScrollTargetRef.current;
+        if (targetId) {
+          pendingScrollTargetRef.current = null;
+          const el = document.getElementById(targetId);
+          if (el) {
+            el.scrollIntoView({
+              behavior: reducedMotion ? 'auto' : 'smooth',
+              block: 'start',
+            });
+          }
+        }
       }
 
-      const targetId = pendingScrollTargetRef.current;
-      if (!targetId) return;
-      pendingScrollTargetRef.current = null;
-      const el = document.getElementById(targetId);
-      if (el) {
-        el.scrollIntoView({
-          behavior: reducedMotion ? 'auto' : 'smooth',
-          block: 'start',
-        });
+      if (restoreTriggerFocusRef.current) {
+        restoreTriggerFocusRef.current = false;
+        const trigger = lastProjectTriggerRef.current;
+        if (trigger && trigger.isConnected && trigger.offsetParent !== null) {
+          trigger.focus({ preventScroll: true });
+        }
       }
     });
 
     return () => cancelAnimationFrame(frame);
   }, [route, reducedMotion]);
 
-  // Dynamic document title
   useEffect(() => {
     if (route.type === 'project') {
       document.title = `${route.project.title} — Case Study | Anurag Podder`;
@@ -213,7 +228,6 @@ export function App() {
     }
   }, [route]);
 
-  // Single global Ctrl+K / Cmd+K listener
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
@@ -225,7 +239,6 @@ export function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  // Track active section while on homepage
   useEffect(() => {
     if (route.type !== 'home') return;
     const sectionIds = STATIC_NAV_ROUTES.map((r) => r.id);
@@ -246,7 +259,6 @@ export function App() {
     return () => observer.disconnect();
   }, [route.type]);
 
-  // Authoritative URL-derived catalogue filters
   const filters = useMemo<CatalogueFilters>(
     () =>
       route.type === 'home' && route.section === 'catalogue'
@@ -268,16 +280,16 @@ export function App() {
       };
       const hash = buildCatalogueHref(next);
       lastCatalogueHashRef.current = hash;
+      const targetUrl = buildHomeUrl(hash);
 
       const alreadyInCatalogue = route.type === 'home' && route.section === 'catalogue';
       if (alreadyInCatalogue) {
-        window.history.replaceState(window.history.state, '', hash);
+        window.history.replaceState(window.history.state, '', targetUrl);
       } else {
-        window.history.pushState(window.history.state, '', hash);
+        window.history.pushState(window.history.state, '', targetUrl);
       }
-      // Never scroll on filter/search updates
       pendingScrollTargetRef.current = null;
-      setRoute(parsePortfolioRoute(hash, window.location.pathname));
+      setRoute(parsePortfolioRoute(hash, window.location.pathname, window.location.search));
     },
     [filters, route]
   );
@@ -286,25 +298,34 @@ export function App() {
     (slug: ProjectSlug) => {
       if (route.type === 'home') {
         lastScrollYRef.current = window.scrollY;
+        lastProjectTriggerRef.current = document.activeElement as HTMLElement | null;
         if (route.section === 'catalogue') {
           lastCatalogueHashRef.current = window.location.hash || '#catalogue';
         }
       }
-      const hash = buildProjectHref(slug);
-      window.location.hash = hash;
+      const url = buildStaticProjectUrl(slug);
+      window.history.pushState(window.history.state, '', url);
+      setRoute(parsePortfolioRoute('', new URL(url, window.location.origin).pathname, ''));
     },
     [route]
   );
 
+  const handleNavigateCaseSection = useCallback((slug: ProjectSlug, sectionId: string) => {
+    const url = buildStaticProjectUrl(slug, sectionId);
+    window.history.replaceState(window.history.state, '', url);
+    const parsed = new URL(url, window.location.origin);
+    setRoute(parsePortfolioRoute('', parsed.pathname, parsed.search));
+  }, []);
+
   const handleNavigateSection = useCallback(
     (sectionId: string) => {
       const nextHash = `#${sectionId}`;
+      const homeUrl = buildHomeUrl(nextHash);
       pendingScrollTargetRef.current = sectionId;
+      window.history.pushState(window.history.state, '', homeUrl);
+      setRoute(parsePortfolioRoute(nextHash, new URL(homeUrl, window.location.origin).pathname, ''));
+
       if (route.type === 'home') {
-        if (window.location.hash !== nextHash) {
-          window.history.pushState(window.history.state, '', nextHash);
-        }
-        setRoute(parsePortfolioRoute(nextHash, window.location.pathname));
         const el = document.getElementById(sectionId);
         if (el) {
           el.scrollIntoView({
@@ -313,8 +334,6 @@ export function App() {
           });
           pendingScrollTargetRef.current = null;
         }
-      } else {
-        window.location.hash = nextHash;
       }
     },
     [route.type, reducedMotion]
@@ -322,18 +341,24 @@ export function App() {
 
   const handleCloseCaseStudy = useCallback(() => {
     const returnHash = lastCatalogueHashRef.current || '#projects';
-    restoreScrollRef.current = lastScrollYRef.current || null;
-    window.location.hash = returnHash;
+    const homeUrl = buildHomeUrl(returnHash);
+    restoreScrollRef.current = lastScrollYRef.current > 0 ? lastScrollYRef.current : null;
+    restoreTriggerFocusRef.current = true;
+    window.history.pushState(window.history.state, '', homeUrl);
+    setRoute(
+      parsePortfolioRoute(returnHash, new URL(homeUrl, window.location.origin).pathname, '')
+    );
   }, []);
 
   const handleExploreProjects = useCallback(
     (domainFilter?: ProjectDomain) => {
       if (domainFilter) {
         const hash = buildCatalogueHref({ ...DEFAULT_CATALOGUE_FILTERS, domain: domainFilter });
+        const homeUrl = buildHomeUrl(hash);
         lastCatalogueHashRef.current = hash;
         pendingScrollTargetRef.current = 'catalogue';
-        window.history.pushState(window.history.state, '', hash);
-        setRoute(parsePortfolioRoute(hash, window.location.pathname));
+        window.history.pushState(window.history.state, '', homeUrl);
+        setRoute(parsePortfolioRoute(hash, new URL(homeUrl, window.location.origin).pathname, ''));
         return;
       }
       handleNavigateSection('projects');
@@ -348,8 +373,6 @@ export function App() {
   const handleChangeMotionPreference = useCallback((pref: MotionPreference) => {
     setMotionOverride(pref === 'system' ? null : pref);
   }, []);
-
-  const activeCaseStudySlug = route.type === 'project' ? route.project.slug : null;
 
   return (
     <div className="min-h-screen bg-surface-base text-text-primary antialiased selection:bg-primary-container selection:text-on-accent relative overflow-x-hidden">
@@ -373,7 +396,7 @@ export function App() {
 
       <Navbar
         activeSection={activeSection}
-        activeCaseStudySlug={activeCaseStudySlug}
+        activeCaseStudySlug={activeProjectSlug}
         onNavigateSection={handleNavigateSection}
         onCloseCaseStudy={handleCloseCaseStudy}
         onOpenCommandPalette={() => setActiveModal('search')}
@@ -390,34 +413,43 @@ export function App() {
         {route.type === 'project' ? (
           <ErrorBoundary
             fallbackTitle="Unable to load case study"
-            resetKey={route.project.slug}
-            onReset={() => {
-              setProjectLoadError(null);
-              loadProjectDetails(route.project.slug)
-                .then(setLoadedProject)
-                .catch((err: unknown) =>
-                  setProjectLoadError(err instanceof Error ? err.message : 'Load failed')
-                );
-            }}
+            resetKey={`${route.project.slug}-${projectLoadAttempt}`}
+            onReset={() => setProjectLoadAttempt((n) => n + 1)}
           >
             {projectLoadError ? (
-              <div role="alert" className="card-surface rounded-2xl max-w-lg mx-auto my-20 p-8 text-center space-y-4">
+              <div
+                role="alert"
+                className="card-surface rounded-2xl max-w-lg mx-auto my-20 p-8 text-center space-y-4"
+              >
                 <h1 className="font-display text-xl font-bold text-text-primary">
                   Failed to load case study
                 </h1>
-                <p className="text-xs text-text-muted">{projectLoadError}</p>
-                <div className="flex justify-center gap-3">
+                <p className="text-xs text-text-muted">
+                  {/chunk|loading|dynamically imported module|failed to fetch/i.test(
+                    projectLoadError
+                  )
+                    ? 'Reload page to load the latest application version.'
+                    : projectLoadError}
+                </p>
+                <div className="flex flex-wrap justify-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setProjectLoadAttempt((n) => n + 1)}
+                    className="px-4 py-2 rounded-lg bg-primary-container text-on-accent text-xs font-semibold"
+                  >
+                    Retry
+                  </button>
                   <button
                     type="button"
                     onClick={() => window.location.reload()}
-                    className="px-4 py-2 rounded-lg bg-primary-container text-on-accent text-xs font-semibold"
+                    className="px-4 py-2 rounded-lg border border-border-glass text-text-primary text-xs font-medium"
                   >
                     Reload page
                   </button>
                   <button
                     type="button"
                     onClick={handleCloseCaseStudy}
-                    className="px-4 py-2 rounded-lg border border-border-glass text-text-primary text-xs font-medium"
+                    className="px-4 py-2 rounded-lg border border-border-glass text-text-muted text-xs font-medium"
                   >
                     Back to Projects
                   </button>
@@ -447,6 +479,7 @@ export function App() {
                   reducedMotion={reducedMotion}
                   onClose={handleCloseCaseStudy}
                   onSelectProject={handleOpenCaseStudy}
+                  onNavigateSection={handleNavigateCaseSection}
                 />
               </Suspense>
             )}

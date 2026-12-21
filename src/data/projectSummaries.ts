@@ -1,3 +1,5 @@
+// Auto-generated from src/data/projectDetails/*.ts via scripts/generate-summaries.mjs.
+// Do not edit directly; run: npm run generate:summaries
 import type { ProjectSummary } from '../types/portfolio';
 
 export const PROJECT_SUMMARIES: readonly ProjectSummary[] = [

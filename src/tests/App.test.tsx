@@ -83,6 +83,16 @@ describe('App production-readiness interactions', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  it('does not trigger search selection when pressing Enter on close button', () => {
+    render(<App />);
+    const before = window.location.href;
+    fireEvent.click(screen.getByRole('button', { name: /search portfolio/i }));
+    const closeBtn = screen.getByRole('button', { name: 'Close search dialog' });
+    closeBtn.focus();
+    fireEvent.keyDown(closeBtn, { key: 'Enter' });
+    expect(window.location.href).toBe(before);
+  });
+
   it('rejects malformed email in contact form without calling fetch', () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch');
     render(<App />);

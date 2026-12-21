@@ -4,7 +4,6 @@ import path from 'node:path';
 import esbuild from 'esbuild';
 
 const require = createRequire(import.meta.url);
-
 const CANONICAL_ORIGIN = 'https://drkanurag.github.io/Anurag-Portfolio';
 const DIST_DIR = path.resolve('dist');
 const INDEX_HTML_PATH = path.join(DIST_DIR, 'index.html');
@@ -14,7 +13,6 @@ if (!fs.existsSync(INDEX_HTML_PATH)) {
   process.exit(1);
 }
 
-// Compile canonical summaries module with esbuild
 const built = esbuild.buildSync({
   entryPoints: ['src/data/projectSummaries.ts'],
   bundle: true,
@@ -36,12 +34,17 @@ function escapeHtml(str) {
 }
 
 const baseHtml = fs.readFileSync(INDEX_HTML_PATH, 'utf8');
-const today = new Date().toISOString().slice(0, 10);
+
+// Deterministic lastmod derived strictly from canonical project dates (never wall-clock Date)
+const latestProjectDate = PROJECT_SUMMARIES.reduce(
+  (max, p) => (p.lastUpdated && p.lastUpdated > max ? p.lastUpdated : max),
+  '2026-01-01'
+);
 
 const sitemapUrls = [
   {
     loc: `${CANONICAL_ORIGIN}/`,
-    lastmod: today,
+    lastmod: latestProjectDate,
     priority: '1.0',
   },
 ];
@@ -109,7 +112,6 @@ for (const project of PROJECT_SUMMARIES) {
     `<script type="application/ld+json">${JSON.stringify(jsonLd)}</script>`
   );
 
-  // Inject meaningful prerendered summary inside #root for crawlers & no-JS clients
   const prerendered = `<div id="root"><main style="max-width:760px;margin:4rem auto;padding:0 1rem;font-family:sans-serif;line-height:1.6"><h1>${escapeHtml(project.title)}</h1><p>${escapeHtml(project.subtitle)}</p><p>${escapeHtml(project.tagline)}</p><p>Domain: ${escapeHtml(project.primaryDomain)} · Status: ${escapeHtml(project.statusBadge)}</p></main></div>`;
   html = html.replace('<div id="root"></div>', prerendered);
 
@@ -119,7 +121,7 @@ for (const project of PROJECT_SUMMARIES) {
 
   sitemapUrls.push({
     loc: canonicalUrl,
-    lastmod: project.lastUpdated || today,
+    lastmod: project.lastUpdated || latestProjectDate,
     priority: project.featured ? '0.9' : '0.7',
   });
 }
@@ -139,7 +141,9 @@ ${sitemapUrls
 </urlset>
 `;
 
+// Write ONLY to dist/ — never dirty tracked public/ source files during builds
 fs.writeFileSync(path.join(DIST_DIR, 'sitemap.xml'), sitemapXml, 'utf8');
-fs.writeFileSync(path.resolve('public/sitemap.xml'), sitemapXml, 'utf8');
 
-console.log(`Generated ${PROJECT_SUMMARIES.length} static project entry pages and sitemap.xml (${sitemapUrls.length} URLs).`);
+console.log(
+  `Generated ${PROJECT_SUMMARIES.length} static project entry pages and dist/sitemap.xml (${sitemapUrls.length} URLs, root lastmod=${latestProjectDate}).`
+);

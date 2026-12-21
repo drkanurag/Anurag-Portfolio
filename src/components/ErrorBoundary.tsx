@@ -1,11 +1,11 @@
 import React from 'react';
-import { AlertTriangle, RotateCcw } from 'lucide-react';
+import { AlertTriangle, RefreshCw, RotateCcw } from 'lucide-react';
 
 interface ErrorBoundaryProps {
   children: React.ReactNode;
   fallbackTitle?: string;
   onReset?: () => void;
-  resetKey?: string;
+  resetKey?: string | number;
 }
 
 interface ErrorBoundaryState {
@@ -64,25 +64,28 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
           </h2>
           <p className="text-xs text-text-muted mt-1.5 leading-relaxed">
             {isChunkError
-              ? 'A required module failed to download. Check your connection and retry or reload the page.'
+              ? 'Reload page to load the latest application version.'
               : this.state.errorMessage}
           </p>
         </div>
         <div className="flex flex-wrap items-center justify-center gap-2.5">
-          <button
-            type="button"
-            onClick={this.handleRetry}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary-container text-on-accent text-xs font-semibold hover:opacity-90 transition-opacity"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            <span>Retry</span>
-          </button>
+          {!isChunkError && (
+            <button
+              type="button"
+              onClick={this.handleRetry}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary-container text-on-accent text-xs font-semibold hover:opacity-90 transition-opacity"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Retry</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={this.handleReload}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-border-glass bg-surface-elevated text-text-primary text-xs font-medium hover:border-primary-container transition-colors"
           >
-            Reload page
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>Reload page</span>
           </button>
         </div>
       </div>

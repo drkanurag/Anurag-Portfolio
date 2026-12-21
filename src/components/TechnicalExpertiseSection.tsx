@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { SKILL_CATEGORIES } from '../data/skills';
 import { getProjectBySlug } from '../lib/catalogueEngine';
-import { buildProjectHref } from '../lib/routing';
+import { buildStaticProjectUrl } from '../lib/routing';
 import { ProjectSlug } from '../types/portfolio';
 
 interface TechnicalExpertiseSectionProps {
@@ -81,8 +81,9 @@ export const TechnicalExpertiseSection: React.FC<TechnicalExpertiseSectionProps>
                           return (
                             <a
                               key={slug}
-                              href={buildProjectHref(slug)}
+                              href={buildStaticProjectUrl(slug)}
                               onClick={(e) => {
+                                if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
                                 e.preventDefault();
                                 onOpenCaseStudy(slug);
                               }}

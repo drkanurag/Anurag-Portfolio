@@ -53,7 +53,11 @@ export function extractProjectSlugFromPathname(pathname: string): string | null 
   return safeDecodeURIComponent(match[1]).trim() || null;
 }
 
-export function parsePortfolioRoute(hash: string, pathname = ''): PortfolioRoute {
+export function parsePortfolioRoute(
+  hash: string,
+  pathname = '',
+  search = ''
+): PortfolioRoute {
   const raw = (hash || '').trim();
 
   if (raw.startsWith('#/projects/')) {
@@ -68,13 +72,16 @@ export function parsePortfolioRoute(hash: string, pathname = ''): PortfolioRoute
       : { type: 'not-found', requestedSlug: slug || 'unknown' };
   }
 
-  // Fallback support when a static prerendered /projects/<slug>/ page loads without a hash route
-  if (!raw && pathname) {
+  // Canonical static prerendered /projects/<slug>/ pathname route
+  if (pathname) {
     const pathSlug = extractProjectSlugFromPathname(pathname);
     if (pathSlug) {
       const project = getProjectSummaryBySlug(pathSlug);
+      const searchParams = new URLSearchParams(search || '');
+      const hashSection = raw && !raw.startsWith('#/') ? raw.slice(1) : undefined;
+      const section = searchParams.get('section') || hashSection || undefined;
       return project
-        ? { type: 'project', project }
+        ? { type: 'project', project, section }
         : { type: 'not-found', requestedSlug: pathSlug };
     }
   }
@@ -102,6 +109,22 @@ export function parsePortfolioRoute(hash: string, pathname = ''): PortfolioRoute
     query: searchParam ?? '',
     sort: validSort,
   };
+}
+
+export function buildHomeUrl(hash = '#hero'): string {
+  const base = import.meta.env.BASE_URL || '/';
+  const normalizedBase = base.endsWith('/') ? base : `${base}/`;
+  const normalizedHash = hash ? (hash.startsWith('#') ? hash : `#${hash}`) : '';
+  return `${normalizedBase}${normalizedHash}`;
+}
+
+export function buildStaticProjectUrl(slug: string, section?: string): string {
+  const base = import.meta.env.BASE_URL || '/';
+  const normalizedBase = base.endsWith('/') ? base : `${base}/`;
+  const path = `${normalizedBase}projects/${encodeURIComponent(slug)}/`;
+  if (!section) return path;
+  const params = new URLSearchParams({ section });
+  return `${path}?${params.toString()}`;
 }
 
 export function buildProjectHref(slug: string, section?: string): string {
