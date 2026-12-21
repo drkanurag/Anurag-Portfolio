@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   FileText,
   Menu,
+  Monitor,
   Moon,
   Pause,
   Play,
@@ -13,6 +14,9 @@ import {
 import { STATIC_NAV_ROUTES } from '../lib/catalogueEngine';
 import { ProjectSlug } from '../types/portfolio';
 
+export type ThemePreference = 'system' | 'light' | 'dark';
+export type MotionPreference = 'system' | 'reduced' | 'normal';
+
 interface NavbarProps {
   activeSection: string;
   activeCaseStudySlug: ProjectSlug | null;
@@ -20,11 +24,25 @@ interface NavbarProps {
   onCloseCaseStudy: () => void;
   onOpenCommandPalette: () => void;
   onOpenResumeModal: () => void;
-  theme: 'dark' | 'light';
-  onToggleTheme: () => void;
+  resolvedTheme: 'dark' | 'light';
+  themePreference: ThemePreference;
+  onChangeThemePreference: (pref: ThemePreference) => void;
   reducedMotion: boolean;
-  onToggleReducedMotion: () => void;
+  motionPreference: MotionPreference;
+  onChangeMotionPreference: (pref: MotionPreference) => void;
 }
+
+const NEXT_THEME: Record<ThemePreference, ThemePreference> = {
+  system: 'light',
+  light: 'dark',
+  dark: 'system',
+};
+
+const NEXT_MOTION: Record<MotionPreference, MotionPreference> = {
+  system: 'reduced',
+  reduced: 'normal',
+  normal: 'system',
+};
 
 export const Navbar: React.FC<NavbarProps> = ({
   activeSection,
@@ -33,10 +51,12 @@ export const Navbar: React.FC<NavbarProps> = ({
   onCloseCaseStudy,
   onOpenCommandPalette,
   onOpenResumeModal,
-  theme,
-  onToggleTheme,
+  resolvedTheme,
+  themePreference,
+  onChangeThemePreference,
   reducedMotion,
-  onToggleReducedMotion,
+  motionPreference,
+  onChangeMotionPreference,
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -55,16 +75,20 @@ export const Navbar: React.FC<NavbarProps> = ({
     onNavigateSection(sectionId);
   };
 
+  const ThemeIcon =
+    themePreference === 'system' ? Monitor : resolvedTheme === 'light' ? Sun : Moon;
+  const MotionIcon = motionPreference === 'system' ? Monitor : reducedMotion ? Pause : Play;
+
   return (
     <header className="fixed top-0 left-0 right-0 z-50 h-16 md:h-[72px] bg-surface-glass backdrop-blur-md border-b border-border-glass/80">
       <div className="flex h-full items-center justify-between gap-2 w-full max-w-[1320px] mx-auto px-3 sm:px-6 lg:px-8">
-        {/* Left: Compact brand & optional back button */}
-        <div className="flex items-center gap-2 min-w-0 shrink">
+        {/* Left: Brand & compact back button on case studies */}
+        <div className="flex items-center gap-2 min-w-0 shrink-0">
           {activeCaseStudySlug ? (
             <button
               type="button"
               onClick={onCloseCaseStudy}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-surface-elevated border border-border-glass text-text-primary hover:border-primary-container hover:text-primary-container text-xs sm:text-sm font-medium whitespace-nowrap shrink-0 transition-colors"
+              className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg bg-surface-elevated border border-border-glass text-text-primary hover:border-primary-container hover:text-primary-container text-xs sm:text-sm font-medium whitespace-nowrap shrink-0 transition-colors"
             >
               <ArrowLeft className="w-4 h-4 shrink-0" />
               <span className="sm:hidden">Back</span>
@@ -78,14 +102,14 @@ export const Navbar: React.FC<NavbarProps> = ({
               e.preventDefault();
               handleNavClick('hero');
             }}
-            className="flex items-center gap-2 min-w-0 text-text-primary hover:text-primary-container transition-colors"
+            className="flex items-center gap-2 shrink-0 text-text-primary hover:text-primary-container transition-colors"
           >
             <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-primary-container text-on-accent font-display font-bold text-sm shrink-0">
               AP
             </span>
             <span
-              className={`font-display font-bold text-sm sm:text-base tracking-tight truncate ${
-                activeCaseStudySlug ? 'hidden sm:inline' : 'inline'
+              className={`font-display font-bold text-sm sm:text-base tracking-tight whitespace-nowrap ${
+                activeCaseStudySlug ? 'hidden md:inline' : 'inline'
               }`}
             >
               Anurag Podder
@@ -93,10 +117,10 @@ export const Navbar: React.FC<NavbarProps> = ({
           </a>
         </div>
 
-        {/* Center: Desktop navigation */}
+        {/* Center: Desktop navigation (xl breakpoint prevents 1024px truncation) */}
         <nav
           aria-label="Primary navigation"
-          className="hidden lg:flex items-center gap-6 shrink-0"
+          className="hidden xl:flex items-center gap-6 shrink-0"
         >
           {STATIC_NAV_ROUTES.map((item) => {
             const isActive = !activeCaseStudySlug && activeSection === item.id;
@@ -109,7 +133,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   handleNavClick(item.id);
                 }}
                 aria-current={isActive ? 'location' : undefined}
-                className={`text-sm font-medium py-1 border-b-2 transition-colors ${
+                className={`text-sm font-medium py-1 border-b-2 transition-colors whitespace-nowrap ${
                   isActive
                     ? 'text-primary-container border-primary-container'
                     : 'text-text-muted border-transparent hover:text-text-primary'
@@ -123,13 +147,12 @@ export const Navbar: React.FC<NavbarProps> = ({
 
         {/* Right: Actions */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          {/* Search / Command palette */}
           <button
             type="button"
             onClick={onOpenCommandPalette}
             aria-label="Search portfolio"
             title="Search portfolio (Ctrl+K / Cmd+K)"
-            className="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-lg bg-surface-card border border-border-glass text-text-muted hover:text-text-primary hover:border-primary-container text-xs transition-colors"
+            className="inline-flex items-center justify-center gap-1.5 min-w-[40px] min-h-[40px] px-2 sm:px-2.5 rounded-lg bg-surface-card border border-border-glass text-text-muted hover:text-text-primary hover:border-primary-container text-xs transition-colors"
           >
             <Search className="w-4 h-4 text-primary-container shrink-0" />
             <span className="hidden md:inline">Search</span>
@@ -138,78 +161,73 @@ export const Navbar: React.FC<NavbarProps> = ({
             </kbd>
           </button>
 
-          {/* Résumé button (desktop/tablet) */}
           <button
             type="button"
             onClick={onOpenResumeModal}
-            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border-glass bg-surface-card text-text-primary hover:border-primary-container hover:text-primary-container text-xs sm:text-sm font-medium transition-colors"
+            className="hidden sm:inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-lg border border-border-glass bg-surface-card text-text-primary hover:border-primary-container hover:text-primary-container text-xs sm:text-sm font-medium transition-colors whitespace-nowrap"
           >
             <FileText className="w-4 h-4 text-primary-container shrink-0" />
             <span>Résumé</span>
           </button>
 
-          {/* Contact CTA (desktop) */}
           <a
             href="#contact"
             onClick={(e) => {
               e.preventDefault();
               handleNavClick('contact');
             }}
-            className="hidden md:inline-flex items-center px-3.5 py-1.5 rounded-lg bg-primary-container text-on-accent text-xs sm:text-sm font-semibold hover:opacity-90 transition-opacity whitespace-nowrap"
+            className="hidden md:inline-flex items-center min-h-[40px] px-3.5 rounded-lg bg-primary-container text-on-accent text-xs sm:text-sm font-semibold hover:opacity-90 transition-opacity whitespace-nowrap"
           >
             Contact Me
           </a>
 
-          {/* Motion preference toggle */}
+          {/* Cycle Theme Preference (System -> Light -> Dark) */}
           <button
             type="button"
-            onClick={onToggleReducedMotion}
-            aria-label={reducedMotion ? 'Enable animations' : 'Reduce motion'}
-            aria-pressed={reducedMotion}
-            title={reducedMotion ? 'Animations paused (click to enable)' : 'Reduce motion'}
-            className="hidden sm:inline-flex p-2 rounded-lg border border-border-glass bg-surface-card text-text-muted hover:text-primary-container hover:border-primary-container transition-colors"
+            onClick={() => onChangeThemePreference(NEXT_THEME[themePreference])}
+            aria-label={`Theme: ${themePreference}. Switch to ${NEXT_THEME[themePreference]}`}
+            title={`Theme: ${themePreference} (${resolvedTheme} active) — click to switch`}
+            className="inline-flex items-center justify-center gap-1 min-w-[40px] min-h-[40px] px-2 rounded-lg border border-border-glass bg-surface-card text-text-muted hover:text-primary-container hover:border-primary-container transition-colors"
           >
-            {reducedMotion ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
+            <ThemeIcon className="w-4 h-4 text-primary-container shrink-0" />
+            <span className="hidden 2xl:inline text-[11px] font-medium capitalize">
+              {themePreference}
+            </span>
           </button>
 
-          {/* Theme toggle */}
+          {/* Cycle Motion Preference (System -> Reduced -> Normal) */}
           <button
             type="button"
-            onClick={onToggleTheme}
-            aria-label="Toggle theme"
-            aria-pressed={theme === 'light'}
-            title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-            className="inline-flex p-2 rounded-lg border border-border-glass bg-surface-card text-text-muted hover:text-primary-container hover:border-primary-container transition-colors"
+            onClick={() => onChangeMotionPreference(NEXT_MOTION[motionPreference])}
+            aria-label={`Motion: ${motionPreference}. Switch to ${NEXT_MOTION[motionPreference]}`}
+            title={`Motion: ${motionPreference} (${reducedMotion ? 'reduced' : 'normal'} active) — click to switch`}
+            className="hidden sm:inline-flex items-center justify-center gap-1 min-w-[40px] min-h-[40px] px-2 rounded-lg border border-border-glass bg-surface-card text-text-muted hover:text-primary-container hover:border-primary-container transition-colors"
           >
-            {theme === 'dark' ? (
-              <Sun className="w-4 h-4 text-primary-container" />
-            ) : (
-              <Moon className="w-4 h-4 text-primary-container" />
-            )}
+            <MotionIcon className="w-4 h-4 shrink-0" />
           </button>
 
-          {/* Mobile menu button */}
+          {/* Mobile / Tablet menu toggle */}
           <button
             type="button"
             aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={mobileMenuOpen}
             aria-controls="mobile-navigation"
             onClick={() => setMobileMenuOpen((open) => !open)}
-            className="lg:hidden inline-flex p-2 rounded-lg border border-border-glass bg-surface-card text-text-primary hover:border-primary-container transition-colors"
+            className="xl:hidden inline-flex items-center justify-center min-w-[40px] min-h-[40px] rounded-lg border border-border-glass bg-surface-card text-text-primary hover:border-primary-container transition-colors"
           >
             {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
           </button>
         </div>
       </div>
 
-      {/* Accessible mobile navigation drawer */}
+      {/* Mobile & Tablet Navigation Drawer */}
       {mobileMenuOpen && (
         <nav
           id="mobile-navigation"
           aria-label="Mobile navigation"
-          className="lg:hidden border-b border-border-glass bg-surface-card/98 backdrop-blur-xl px-4 py-4 shadow-card"
+          className="xl:hidden border-b border-border-glass bg-surface-card/98 backdrop-blur-xl px-4 py-4 shadow-card space-y-4 max-h-[calc(100vh-4rem)] overflow-y-auto"
         >
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
             {STATIC_NAV_ROUTES.map((item) => {
               const isActive = !activeCaseStudySlug && activeSection === item.id;
               return (
@@ -233,14 +251,14 @@ export const Navbar: React.FC<NavbarProps> = ({
             })}
           </div>
 
-          <div className="mt-3 pt-3 border-t border-border-glass flex flex-wrap items-center gap-2">
+          <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
               onClick={() => {
                 setMobileMenuOpen(false);
                 onOpenResumeModal();
               }}
-              className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-lg border border-border-glass bg-surface-elevated text-text-primary text-sm font-medium"
+              className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-lg border border-border-glass bg-surface-elevated text-text-primary text-sm font-medium"
             >
               <FileText className="w-4 h-4 text-primary-container" />
               <span>Résumé</span>
@@ -252,22 +270,41 @@ export const Navbar: React.FC<NavbarProps> = ({
                 e.preventDefault();
                 handleNavClick('contact');
               }}
-              className="flex-1 inline-flex items-center justify-center py-2.5 px-3 rounded-lg bg-primary-container text-on-accent text-sm font-semibold"
+              className="inline-flex items-center justify-center py-2.5 px-3 rounded-lg bg-primary-container text-on-accent text-sm font-semibold"
             >
               Contact Me
             </a>
+          </div>
 
-            <button
-              type="button"
-              onClick={() => {
-                onToggleReducedMotion();
-              }}
-              aria-pressed={reducedMotion}
-              className="w-full inline-flex items-center justify-center gap-2 py-2 px-3 rounded-lg border border-border-glass text-text-muted text-xs font-medium"
-            >
-              {reducedMotion ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
-              <span>{reducedMotion ? 'Motion: Reduced (tap to enable)' : 'Motion: Normal (tap to reduce)'}</span>
-            </button>
+          {/* Explicit 3-way Theme & Motion Controls */}
+          <div className="pt-3 border-t border-border-glass grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <label className="flex items-center justify-between gap-2 text-text-muted">
+              <span>Theme</span>
+              <select
+                aria-label="Theme preference"
+                value={themePreference}
+                onChange={(e) => onChangeThemePreference(e.target.value as ThemePreference)}
+                className="rounded-lg bg-surface-elevated border border-border-glass px-2.5 py-1.5 text-text-primary"
+              >
+                <option value="system">System</option>
+                <option value="light">Light</option>
+                <option value="dark">Dark</option>
+              </select>
+            </label>
+
+            <label className="flex items-center justify-between gap-2 text-text-muted">
+              <span>Motion</span>
+              <select
+                aria-label="Motion preference"
+                value={motionPreference}
+                onChange={(e) => onChangeMotionPreference(e.target.value as MotionPreference)}
+                className="rounded-lg bg-surface-elevated border border-border-glass px-2.5 py-1.5 text-text-primary"
+              >
+                <option value="system">System</option>
+                <option value="reduced">Reduced</option>
+                <option value="normal">Normal</option>
+              </select>
+            </label>
           </div>
         </nav>
       )}

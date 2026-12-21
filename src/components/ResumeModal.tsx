@@ -12,6 +12,7 @@ interface ResumeModalProps {
 
 export const ResumeModal: React.FC<ResumeModalProps> = ({ isOpen, onClose }) => {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const closeBtnRef = useRef<HTMLButtonElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const [showPdfPreview, setShowPdfPreview] = useState(false);
 
@@ -24,12 +25,17 @@ export const ResumeModal: React.FC<ResumeModalProps> = ({ isOpen, onClose }) => 
       if (!dialog.open) {
         dialog.showModal();
       }
+      requestAnimationFrame(() => closeBtnRef.current?.focus());
     } else {
       if (dialog.open) {
         dialog.close();
       }
       setShowPdfPreview(false);
-      previousFocusRef.current?.focus();
+      const prev = previousFocusRef.current;
+      previousFocusRef.current = null;
+      if (prev && prev.isConnected && prev.offsetParent !== null) {
+        requestAnimationFrame(() => prev.focus());
+      }
     }
   }, [isOpen]);
 
@@ -54,7 +60,6 @@ export const ResumeModal: React.FC<ResumeModalProps> = ({ isOpen, onClose }) => 
       className="w-[min(95vw,56rem)] max-h-[90vh] p-0 rounded-2xl bg-surface-card text-text-primary border border-border-glass shadow-2xl overflow-hidden m-auto"
     >
       <div className="flex flex-col max-h-[90vh]">
-        {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-border-glass bg-surface-elevated/60">
           <div className="flex items-center gap-2.5">
             <FileText className="w-5 h-5 text-primary-container shrink-0" />
@@ -89,6 +94,7 @@ export const ResumeModal: React.FC<ResumeModalProps> = ({ isOpen, onClose }) => 
               <span>Open PDF</span>
             </a>
             <button
+              ref={closeBtnRef}
               type="button"
               onClick={onClose}
               aria-label="Close résumé dialog"
@@ -99,7 +105,6 @@ export const ResumeModal: React.FC<ResumeModalProps> = ({ isOpen, onClose }) => 
           </div>
         </div>
 
-        {/* Body */}
         {showPdfPreview ? (
           <div className="flex-1 min-h-[65vh] bg-surface-base p-3">
             <object

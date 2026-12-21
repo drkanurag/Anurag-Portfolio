@@ -55,12 +55,35 @@ export interface ProjectMetric {
   label: string;
   value: string;
   detail: string;
-  /** Legacy compatibility flag derived from evidenceStatus === 'measured' || 'published' */
-  verified?: boolean;
   evidenceStatus: EvidenceStatus;
   evidenceUrl?: string;
   methodology?: string;
   measuredAt?: string;
+}
+
+export interface ProjectSummary {
+  slug: ProjectSlug;
+  order: number;
+  featured: boolean;
+  featuredRank?: string;
+  title: string;
+  shortTitle: string;
+  subtitle: string;
+  tagline: string;
+  primaryDomain: ProjectDomain;
+  domains: ProjectDomain[];
+  tags: string[];
+  statusBadge: string;
+  maturity: ProjectMaturity;
+  lastUpdated: string;
+  personalContribution?: string;
+  accentColor: Project['accentColor'];
+  interactiveDemoType: InteractiveDemoType;
+  links: Project['links'];
+  heroMetrics: ProjectMetric[];
+  architecturePatternName: string;
+  architectureSummary: string;
+  searchText: string;
 }
 
 export interface ArchitectureNode {

@@ -1,22 +1,17 @@
 import React, { lazy, Suspense, useMemo, useState } from 'react';
-import {
-  ArrowRight,
-  BookOpen,
-  ExternalLink,
-  FlaskConical,
-  Search,
-  X,
-} from 'lucide-react';
-import { PROJECTS_CATALOGUE } from '../data/portfolioData';
+import { ArrowRight, BookOpen, ExternalLink, FlaskConical, Search, X } from 'lucide-react';
 import {
   ALL_PROJECT_DOMAINS,
+  ALL_PROJECTS_COUNT,
   FEATURED_PROJECTS,
   filterProjectsCatalogue,
   ProjectSortOption,
 } from '../lib/catalogueEngine';
 import { buildProjectHref } from '../lib/routing';
+import { getSafeExternalUrl } from '../lib/urlValidation';
 import { ProjectDomain, ProjectSlug } from '../types/portfolio';
 import { GithubIcon as Github } from './BrandIcons';
+import { ErrorBoundary } from './ErrorBoundary';
 import { EvidenceBadge } from './EvidenceBadge';
 
 const InteractiveProjectLab = lazy(() =>
@@ -27,9 +22,14 @@ const InteractiveProjectLab = lazy(() =>
 
 interface ProjectsSectionProps {
   selectedDomain: ProjectDomain | 'All';
-  onSelectDomain: (domain: ProjectDomain | 'All') => void;
   selectedTechTag: string | null;
+  searchQuery: string;
+  sortBy: ProjectSortOption;
+  onSelectDomain: (domain: ProjectDomain | 'All') => void;
   onSelectTechTag: (tag: string | null) => void;
+  onSearchChange: (query: string) => void;
+  onSortChange: (sort: ProjectSortOption) => void;
+  onClearFilters: () => void;
   onOpenCaseStudy: (slug: ProjectSlug) => void;
   reducedMotion: boolean;
 }
@@ -45,14 +45,17 @@ const LabSkeleton: React.FC = () => (
 
 export const ProjectsSection: React.FC<ProjectsSectionProps> = ({
   selectedDomain,
-  onSelectDomain,
   selectedTechTag,
+  searchQuery,
+  sortBy,
+  onSelectDomain,
   onSelectTechTag,
+  onSearchChange,
+  onSortChange,
+  onClearFilters,
   onOpenCaseStudy,
+  reducedMotion,
 }) => {
-  const [searchQuery, setSearchQuery] = useState('');
-  const [sortBy, setSortBy] = useState<ProjectSortOption>('featured');
-  // Closed by default so initial page load stays fast and avoids eagerly loading lab bundles
   const [expandedInteractiveSlug, setExpandedInteractiveSlug] = useState<ProjectSlug | ''>('');
 
   const techTagSet = useMemo(
@@ -74,23 +77,20 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({
   const hasActiveFilters =
     selectedDomain !== 'All' || Boolean(selectedTechTag) || searchQuery.trim().length > 0;
 
-  const handleClearFilters = () => {
-    setSearchQuery('');
-    onSelectDomain('All');
-    onSelectTechTag(null);
-  };
-
   const handleTagClick = (tag: string) => {
     const next = selectedTechTag === tag ? null : tag;
     onSelectTechTag(next);
     if (next) {
-      document.getElementById('catalogue')?.scrollIntoView({ behavior: 'smooth' });
+      document.getElementById('catalogue')?.scrollIntoView({
+        behavior: reducedMotion ? 'auto' : 'smooth',
+        block: 'start',
+      });
     }
   };
 
   return (
     <>
-      {/* Featured Case Studies */}
+      {/* Featured Projects */}
       <section
         id="projects"
         className="py-16 sm:py-20 max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8"
@@ -106,7 +106,7 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({
           </div>
           <p className="text-sm text-text-muted max-w-md">
             Selected projects across AI, computer vision, data engineering, databases, and
-            microservices — with transparent status labels and interactive sample-data labs.
+            microservices — with explicit evidence labels and lazy-loaded sample-data demos.
           </p>
         </div>
 
@@ -114,6 +114,8 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({
           {FEATURED_PROJECTS.map((project) => {
             const isLabOpen = expandedInteractiveSlug === project.slug;
             const hasLab = project.interactiveDemoType !== 'architecture-overview';
+            const githubUrl = getSafeExternalUrl(project.links.github);
+            const liveUrl = getSafeExternalUrl(project.links.liveDemo);
 
             return (
               <article key={project.slug} className="card-surface rounded-2xl p-6 sm:p-8">
@@ -200,9 +202,9 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({
                         </button>
                       )}
 
-                      {project.links.github && (
+                      {githubUrl && (
                         <a
-                          href={project.links.github}
+                          href={githubUrl}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-border-glass text-text-muted hover:text-text-primary hover:border-primary-container text-xs font-medium transition-colors"
@@ -212,9 +214,9 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({
                         </a>
                       )}
 
-                      {project.links.liveDemo && (
+                      {liveUrl && (
                         <a
-                          href={project.links.liveDemo}
+                          href={liveUrl}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-border-glass text-accent-secondary hover:border-accent-secondary text-xs font-medium transition-colors"
@@ -226,31 +228,46 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({
                     </div>
                   </div>
 
-                  {/* Right column: Key facts & evidence labels */}
+                  {/* Key facts & evidence labels */}
                   <div className="lg:col-span-5 flex flex-col justify-between gap-3">
                     <div className="grid grid-cols-2 gap-2.5">
-                      {project.heroMetrics.slice(0, 4).map((metric) => (
-                        <div
-                          key={metric.label}
-                          className="rounded-xl bg-surface-elevated border border-border-glass p-3"
-                        >
-                          <div className="text-[11px] text-text-muted truncate">{metric.label}</div>
-                          <div className="font-display text-base font-bold text-text-primary mt-0.5 truncate">
-                            {metric.value}
+                      {project.heroMetrics.slice(0, 4).map((metric) => {
+                        const evidenceUrl = getSafeExternalUrl(metric.evidenceUrl);
+                        return (
+                          <div
+                            key={metric.label}
+                            className="rounded-xl bg-surface-elevated border border-border-glass p-3"
+                          >
+                            <div className="text-[11px] text-text-muted truncate">
+                              {metric.label}
+                            </div>
+                            <div className="font-display text-base font-bold text-text-primary mt-0.5 truncate">
+                              {metric.value}
+                            </div>
+                            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                              <EvidenceBadge status={metric.evidenceStatus} />
+                              {evidenceUrl && (
+                                <a
+                                  href={evidenceUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-[10px] text-primary-container underline"
+                                >
+                                  Source
+                                </a>
+                              )}
+                            </div>
                           </div>
-                          <div className="mt-1.5">
-                            <EvidenceBadge status={metric.evidenceStatus} />
-                          </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
 
                     <div className="rounded-xl bg-surface-elevated/60 border border-border-glass p-3.5 text-xs">
                       <div className="font-semibold text-text-primary mb-1">
-                        {project.caseStudy.architecture.patternName}
+                        {project.architecturePatternName}
                       </div>
                       <p className="text-text-muted leading-relaxed">
-                        {project.caseStudy.architecture.summary}
+                        {project.architectureSummary}
                       </p>
                     </div>
                   </div>
@@ -271,13 +288,19 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({
                         <span>Close</span>
                       </button>
                     </div>
-                    <Suspense fallback={<LabSkeleton />}>
-                      <InteractiveProjectLab
-                        key={project.slug}
-                        demoType={project.interactiveDemoType}
-                        project={project}
-                      />
-                    </Suspense>
+                    <ErrorBoundary
+                      fallbackTitle="Interactive demo failed to load"
+                      resetKey={project.slug}
+                    >
+                      <Suspense fallback={<LabSkeleton />}>
+                        <InteractiveProjectLab
+                          key={project.slug}
+                          demoType={project.interactiveDemoType}
+                          patternName={project.architecturePatternName}
+                          summary={project.architectureSummary}
+                        />
+                      </Suspense>
+                    </ErrorBoundary>
                   </div>
                 )}
               </article>
@@ -286,7 +309,7 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({
         </div>
       </section>
 
-      {/* Searchable All-Projects Catalogue */}
+      {/* URL-Synced Searchable All-Projects Catalogue */}
       <section
         id="catalogue"
         className="py-16 sm:py-20 bg-surface-elevated/35 border-t border-border-glass"
@@ -298,7 +321,7 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({
                 Project Archive
               </p>
               <h2 className="font-display text-3xl sm:text-4xl font-bold text-text-primary">
-                All Projects ({PROJECTS_CATALOGUE.length})
+                All Projects ({ALL_PROJECTS_COUNT})
               </h2>
             </div>
 
@@ -312,7 +335,7 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({
                     : 'bg-surface-card border-border-glass text-text-muted hover:text-text-primary'
                 }`}
               >
-                All Projects ({PROJECTS_CATALOGUE.length})
+                All Projects ({ALL_PROJECTS_COUNT})
               </button>
               {ALL_PROJECT_DOMAINS.map((domain) => (
                 <button
@@ -331,7 +354,6 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({
             </div>
           </div>
 
-          {/* Search, Sort & Result Count */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
             <div className="relative flex-1 max-w-md">
               <Search className="w-4 h-4 text-text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -339,14 +361,14 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({
                 type="search"
                 aria-label="Search projects"
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => onSearchChange(e.target.value)}
                 placeholder="Search by project name, technology, or domain..."
                 className="w-full rounded-lg bg-surface-card border border-border-glass pl-9 pr-8 py-2.5 text-sm text-text-primary placeholder:text-text-muted/70 focus:border-primary-container outline-none"
               />
               {searchQuery && (
                 <button
                   type="button"
-                  onClick={() => setSearchQuery('')}
+                  onClick={() => onSearchChange('')}
                   aria-label="Clear search"
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-primary"
                 >
@@ -359,8 +381,9 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({
               <label className="text-xs text-text-muted flex items-center gap-2">
                 <span>Sort by</span>
                 <select
+                  aria-label="Sort projects"
                   value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value as ProjectSortOption)}
+                  onChange={(e) => onSortChange(e.target.value as ProjectSortOption)}
                   className="rounded-lg bg-surface-card border border-border-glass px-2.5 py-2 text-xs text-text-primary focus:border-primary-container outline-none"
                 >
                   <option value="featured">Featured Relevance</option>
@@ -370,13 +393,12 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({
                 </select>
               </label>
 
-              <span className="text-xs text-text-muted whitespace-nowrap">
+              <span className="text-xs text-text-muted whitespace-nowrap" role="status">
                 {filteredAllProjects.length} shown
               </span>
             </div>
           </div>
 
-          {/* Active Filter Chips */}
           {hasActiveFilters && (
             <div className="flex flex-wrap items-center gap-2 mb-6">
               {selectedDomain !== 'All' && (
@@ -402,7 +424,7 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({
               {searchQuery.trim() && (
                 <button
                   type="button"
-                  onClick={() => setSearchQuery('')}
+                  onClick={() => onSearchChange('')}
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-card border border-primary-container/40 text-xs text-text-primary"
                 >
                   <span>Search: “{searchQuery.trim()}”</span>
@@ -411,7 +433,7 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({
               )}
               <button
                 type="button"
-                onClick={handleClearFilters}
+                onClick={onClearFilters}
                 className="text-xs font-medium text-primary-container hover:underline px-2 py-1"
               >
                 Clear all filters
@@ -419,19 +441,18 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({
             </div>
           )}
 
-          {/* Grid or Empty State */}
           {filteredAllProjects.length === 0 ? (
             <div className="card-surface rounded-2xl py-14 px-6 text-center">
               <h3 className="font-display text-xl font-bold text-text-primary">
                 No matching projects
               </h3>
               <p className="mt-2 text-sm text-text-muted">
-                Try another keyword or clear your active filters to view all{' '}
-                {PROJECTS_CATALOGUE.length} projects.
+                Try another keyword or clear your active filters to view all {ALL_PROJECTS_COUNT}{' '}
+                projects.
               </p>
               <button
                 type="button"
-                onClick={handleClearFilters}
+                onClick={onClearFilters}
                 className="mt-5 px-4 py-2.5 rounded-lg bg-primary-container text-on-accent text-sm font-semibold hover:opacity-90 transition-opacity"
               >
                 Clear all filters
@@ -439,105 +460,111 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-              {filteredAllProjects.map((project) => (
-                <article
-                  key={project.slug}
-                  className="card-surface rounded-xl p-5 flex flex-col justify-between gap-4"
-                >
-                  <div>
-                    <div className="flex items-start justify-between gap-2 mb-2.5">
-                      <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-surface-elevated border border-border-glass text-primary-container">
-                        {project.primaryDomain}
-                      </span>
-                      <span className="text-[11px] text-text-muted shrink-0">
-                        {project.maturity}
-                      </span>
-                    </div>
+              {filteredAllProjects.map((project) => {
+                const githubUrl = getSafeExternalUrl(project.links.github);
+                const liveUrl = getSafeExternalUrl(project.links.liveDemo);
+                const paperUrl = getSafeExternalUrl(project.links.paperUrl);
 
-                    <h3 className="font-display text-lg font-bold text-text-primary">
-                      <a
-                        href={buildProjectHref(project.slug)}
-                        onClick={(e) => {
-                          e.preventDefault();
-                          onOpenCaseStudy(project.slug);
-                        }}
-                        className="hover:text-primary-container transition-colors"
-                      >
-                        {project.shortTitle}
-                      </a>
-                    </h3>
+                return (
+                  <article
+                    key={project.slug}
+                    className="card-surface rounded-xl p-5 flex flex-col justify-between gap-4"
+                  >
+                    <div>
+                      <div className="flex items-start justify-between gap-2 mb-2.5">
+                        <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-surface-elevated border border-border-glass text-primary-container">
+                          {project.primaryDomain}
+                        </span>
+                        <span className="text-[11px] text-text-muted shrink-0">
+                          {project.maturity}
+                        </span>
+                      </div>
 
-                    <p className="text-xs text-text-muted mt-1.5 leading-relaxed line-clamp-3">
-                      {project.tagline}
-                    </p>
-                  </div>
-
-                  <div className="space-y-3">
-                    <div className="flex flex-wrap gap-1.5">
-                      {project.tags.slice(0, 3).map((tag) => (
-                        <button
-                          key={tag}
-                          type="button"
-                          onClick={() => handleTagClick(tag)}
-                          className="px-2 py-0.5 rounded bg-surface-elevated text-text-muted hover:text-text-primary font-mono text-[11px]"
+                      <h3 className="font-display text-lg font-bold text-text-primary">
+                        <a
+                          href={buildProjectHref(project.slug)}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            onOpenCaseStudy(project.slug);
+                          }}
+                          className="hover:text-primary-container transition-colors"
                         >
-                          {tag}
-                        </button>
-                      ))}
+                          {project.shortTitle}
+                        </a>
+                      </h3>
+
+                      <p className="text-xs text-text-muted mt-1.5 leading-relaxed line-clamp-3">
+                        {project.tagline}
+                      </p>
                     </div>
 
-                    <div className="flex items-center justify-between pt-3 border-t border-border-glass text-xs">
-                      <a
-                        href={buildProjectHref(project.slug)}
-                        onClick={(e) => {
-                          e.preventDefault();
-                          onOpenCaseStudy(project.slug);
-                        }}
-                        className="inline-flex items-center gap-1 font-medium text-primary-container hover:underline"
-                      >
-                        <span>Case study</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </a>
+                    <div className="space-y-3">
+                      <div className="flex flex-wrap gap-1.5">
+                        {project.tags.slice(0, 3).map((tag) => (
+                          <button
+                            key={tag}
+                            type="button"
+                            onClick={() => handleTagClick(tag)}
+                            className="px-2 py-0.5 rounded bg-surface-elevated text-text-muted hover:text-text-primary font-mono text-[11px]"
+                          >
+                            {tag}
+                          </button>
+                        ))}
+                      </div>
 
-                      <div className="flex items-center gap-3 text-text-muted">
-                        {project.links.github && (
-                          <a
-                            href={project.links.github}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            aria-label={`${project.shortTitle} GitHub repository`}
-                            className="hover:text-primary-container transition-colors"
-                          >
-                            <Github className="w-4 h-4" />
-                          </a>
-                        )}
-                        {project.links.liveDemo && (
-                          <a
-                            href={project.links.liveDemo}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            aria-label={`${project.shortTitle} live demo`}
-                            className="hover:text-primary-container transition-colors"
-                          >
-                            <ExternalLink className="w-4 h-4" />
-                          </a>
-                        )}
-                        {project.links.paperUrl && (
-                          <a
-                            href={project.links.paperUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            aria-label={`${project.shortTitle} published paper`}
-                            className="hover:text-primary-container transition-colors"
-                          >
-                            <BookOpen className="w-4 h-4" />
-                          </a>
-                        )}
+                      <div className="flex items-center justify-between pt-3 border-t border-border-glass text-xs">
+                        <a
+                          href={buildProjectHref(project.slug)}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            onOpenCaseStudy(project.slug);
+                          }}
+                          className="inline-flex items-center gap-1 font-medium text-primary-container hover:underline"
+                        >
+                          <span>Case study</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </a>
+
+                        <div className="flex items-center gap-3 text-text-muted">
+                          {githubUrl && (
+                            <a
+                              href={githubUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              aria-label={`${project.shortTitle} GitHub repository`}
+                              className="hover:text-primary-container transition-colors"
+                            >
+                              <Github className="w-4 h-4" />
+                            </a>
+                          )}
+                          {liveUrl && (
+                            <a
+                              href={liveUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              aria-label={`${project.shortTitle} live demo`}
+                              className="hover:text-primary-container transition-colors"
+                            >
+                              <ExternalLink className="w-4 h-4" />
+                            </a>
+                          )}
+                          {paperUrl && (
+                            <a
+                              href={paperUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              aria-label={`${project.shortTitle} published paper`}
+                              className="hover:text-primary-container transition-colors"
+                            >
+                              <BookOpen className="w-4 h-4" />
+                            </a>
+                          )}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                </article>
-              ))}
+                  </article>
+                );
+              })}
             </div>
           )}
         </div>

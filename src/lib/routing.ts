@@ -1,73 +1,132 @@
-import type { Project, ProjectDomain } from '../types/portfolio';
-import { ALL_PROJECT_DOMAINS, getProjectBySlug } from './catalogueEngine';
+import type { ProjectDomain, ProjectSummary } from '../types/portfolio';
+import {
+  ALL_PROJECT_DOMAINS,
+  getProjectSummaryBySlug,
+  ProjectSortOption,
+  VALID_SORT_OPTIONS,
+} from './catalogueEngine';
+
+export interface CatalogueFilters {
+  domain: ProjectDomain | 'All';
+  tag: string | null;
+  query: string;
+  sort: ProjectSortOption;
+}
+
+export const DEFAULT_CATALOGUE_FILTERS: CatalogueFilters = {
+  domain: 'All',
+  tag: null,
+  query: '',
+  sort: 'featured',
+};
 
 export type PortfolioRoute =
   | {
       type: 'home';
       section: string;
-      domain?: ProjectDomain | 'All';
-      tag?: string | null;
-      query?: string;
+      domain: ProjectDomain | 'All';
+      tag: string | null;
+      query: string;
+      sort: ProjectSortOption;
     }
   | {
       type: 'project';
-      project: Project;
+      project: ProjectSummary;
+      section?: string;
     }
   | {
       type: 'not-found';
       requestedSlug: string;
     };
 
-export function parsePortfolioRoute(hash: string): PortfolioRoute {
+function safeDecodeURIComponent(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
+export function extractProjectSlugFromPathname(pathname: string): string | null {
+  const match = pathname.match(/(?:^|\/)projects\/([^/]+)\/?$/);
+  if (!match) return null;
+  return safeDecodeURIComponent(match[1]).trim() || null;
+}
+
+export function parsePortfolioRoute(hash: string, pathname = ''): PortfolioRoute {
   const raw = (hash || '').trim();
 
   if (raw.startsWith('#/projects/')) {
     const withoutPrefix = raw.slice('#/projects/'.length);
-    const slug = withoutPrefix.split('?')[0].replace(/\/+$/, '').trim();
-    const project = getProjectBySlug(slug);
+    const [slugPart, queryPart] = withoutPrefix.split('?');
+    const slug = safeDecodeURIComponent(slugPart.replace(/\/+$/, '').trim());
+    const params = new URLSearchParams(queryPart || '');
+    const section = params.get('section') || undefined;
+    const project = getProjectSummaryBySlug(slug);
     return project
-      ? { type: 'project', project }
+      ? { type: 'project', project, section }
       : { type: 'not-found', requestedSlug: slug || 'unknown' };
   }
 
-  // Support optional query parameters on hash routes, e.g. #catalogue?domain=...&tag=...
+  // Fallback support when a static prerendered /projects/<slug>/ page loads without a hash route
+  if (!raw && pathname) {
+    const pathSlug = extractProjectSlugFromPathname(pathname);
+    if (pathSlug) {
+      const project = getProjectSummaryBySlug(pathSlug);
+      return project
+        ? { type: 'project', project }
+        : { type: 'not-found', requestedSlug: pathSlug };
+    }
+  }
+
   const [sectionPart, queryPart] = raw.replace(/^#\/?/, '').split('?');
   const params = new URLSearchParams(queryPart || '');
   const domainParam = params.get('domain');
   const tagParam = params.get('tag');
   const searchParam = params.get('q');
+  const sortParam = params.get('sort');
 
-  const validDomain: ProjectDomain | 'All' | undefined =
-    domainParam === 'All'
-      ? 'All'
-      : domainParam && (ALL_PROJECT_DOMAINS as readonly string[]).includes(domainParam)
-        ? (domainParam as ProjectDomain)
-        : undefined;
+  const validDomain: ProjectDomain | 'All' =
+    domainParam && (ALL_PROJECT_DOMAINS as readonly string[]).includes(domainParam)
+      ? (domainParam as ProjectDomain)
+      : 'All';
+
+  const validSort: ProjectSortOption =
+    VALID_SORT_OPTIONS.find((option) => option === sortParam) ?? 'featured';
 
   return {
     type: 'home',
     section: sectionPart || 'hero',
     domain: validDomain,
-    tag: tagParam || undefined,
-    query: searchParam || undefined,
+    tag: tagParam ? tagParam.trim() || null : null,
+    query: searchParam ?? '',
+    sort: validSort,
   };
 }
 
-export function buildProjectHref(slug: string): string {
-  return `#/projects/${encodeURIComponent(slug)}`;
+export function buildProjectHref(slug: string, section?: string): string {
+  const base = `#/projects/${encodeURIComponent(slug)}`;
+  if (!section) return base;
+  const params = new URLSearchParams({ section });
+  return `${base}?${params.toString()}`;
 }
 
-export function buildCatalogueHref(options: {
-  domain?: ProjectDomain | 'All';
-  tag?: string | null;
-}): string {
+export function buildCatalogueHref(filters: Partial<CatalogueFilters> = {}): string {
   const params = new URLSearchParams();
-  if (options.domain && options.domain !== 'All') {
-    params.set('domain', options.domain);
+
+  if (filters.domain && filters.domain !== 'All') {
+    params.set('domain', filters.domain);
   }
-  if (options.tag) {
-    params.set('tag', options.tag);
+  if (filters.tag) {
+    params.set('tag', filters.tag);
   }
-  const qs = params.toString();
-  return qs ? `#catalogue?${qs}` : '#catalogue';
+  if (filters.query) {
+    params.set('q', filters.query);
+  }
+  if (filters.sort && filters.sort !== 'featured') {
+    params.set('sort', filters.sort);
+  }
+
+  const query = params.toString();
+  return query ? `#catalogue?${query}` : '#catalogue';
 }

@@ -12,11 +12,14 @@ interface CommandPaletteProps {
   onOpenResume: () => void;
 }
 
-type PaletteAction =
-  | { id: string; group: 'Projects'; title: string; subtitle: string; onSelect: () => void }
-  | { id: string; group: 'Research'; title: string; subtitle: string; onSelect: () => void }
-  | { id: string; group: 'Sections'; title: string; subtitle: string; onSelect: () => void }
-  | { id: string; group: 'Actions'; title: string; subtitle: string; onSelect: () => void };
+type PaletteAction = {
+  id: string;
+  group: 'Projects' | 'Research' | 'Sections' | 'Actions';
+  title: string;
+  subtitle: string;
+  transfersFocus?: boolean;
+  onSelect: () => void;
+};
 
 function highlightMatch(text: string, query: string): React.ReactNode {
   const trimmed = query.trim();
@@ -25,7 +28,7 @@ function highlightMatch(text: string, query: string): React.ReactNode {
   const regex = new RegExp(`(${escaped})`, 'ig');
   const parts = text.split(regex);
   return parts.map((part, i) =>
-    regex.test(part) ? (
+    part.toLowerCase() === trimmed.toLowerCase() ? (
       <mark key={i} className="bg-primary-container/25 text-text-primary rounded px-0.5">
         {part}
       </mark>
@@ -44,7 +47,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 }) => {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const skipFocusRestoreRef = useRef(false);
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
 
@@ -53,6 +58,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     if (!dialog) return;
 
     if (isOpen) {
+      skipFocusRestoreRef.current = false;
       previousFocusRef.current = document.activeElement as HTMLElement | null;
       if (!dialog.open) {
         dialog.showModal();
@@ -64,7 +70,12 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       if (dialog.open) {
         dialog.close();
       }
-      previousFocusRef.current?.focus();
+      const prev = previousFocusRef.current;
+      previousFocusRef.current = null;
+      if (!skipFocusRestoreRef.current && prev && prev.isConnected && prev.offsetParent !== null) {
+        requestAnimationFrame(() => prev.focus());
+      }
+      skipFocusRestoreRef.current = false;
     }
   }, [isOpen]);
 
@@ -83,7 +94,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         group: 'Projects',
         title: p.title,
         subtitle: `${p.primaryDomain} · ${p.tags.slice(0, 4).join(', ')}`,
+        transfersFocus: true,
         onSelect: () => {
+          skipFocusRestoreRef.current = true;
           onSelectProject(p.slug);
           onClose();
         },
@@ -97,7 +110,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         group: 'Research',
         title: BLUME_RESEARCH_DATA.shortTitle,
         subtitle: `${BLUME_RESEARCH_DATA.journal} · ${BLUME_RESEARCH_DATA.date}`,
+        transfersFocus: true,
         onSelect: () => {
+          skipFocusRestoreRef.current = true;
           onSelectProject('blume-research');
           onClose();
         },
@@ -111,7 +126,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           group: 'Sections',
           title: `Go to ${r.label}`,
           subtitle: `Section ${r.number}`,
+          transfersFocus: true,
           onSelect: () => {
+            skipFocusRestoreRef.current = true;
             onNavigateSection(r.id);
             onClose();
           },
@@ -125,8 +142,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         group: 'Actions',
         title: 'View Résumé',
         subtitle: 'Open summary sheet and download PDF',
+        transfersFocus: true,
         onSelect: () => {
-          onClose();
+          skipFocusRestoreRef.current = true;
           onOpenResume();
         },
       });
@@ -139,17 +157,29 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     setActiveIndex(0);
   }, [query]);
 
-  const handleKeyDown = (e: React.KeyboardEvent) => {
+  useEffect(() => {
+    if (!isOpen) return;
+    optionRefs.current[activeIndex]?.scrollIntoView?.({ block: 'nearest' });
+  }, [activeIndex, isOpen]);
+
+  const handleKeyDown = (event: React.KeyboardEvent) => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      onClose();
+      return;
+    }
+
     if (actions.length === 0) return;
 
-    if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      setActiveIndex((idx) => (idx + 1) % actions.length);
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      setActiveIndex((idx) => (idx - 1 + actions.length) % actions.length);
-    } else if (e.key === 'Enter') {
-      e.preventDefault();
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      setActiveIndex((index) => (index + 1) % actions.length);
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      setActiveIndex((index) => (index - 1 + actions.length) % actions.length);
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
       actions[activeIndex]?.onSelect();
     }
   };
@@ -182,6 +212,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             ref={inputRef}
             type="search"
             role="combobox"
+            aria-label="Search projects, technologies, research, and sections"
             aria-expanded="true"
             aria-controls="command-palette-list"
             aria-activedescendant={actions[activeIndex]?.id}
@@ -199,6 +230,13 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             <X className="w-4 h-4" />
           </button>
         </div>
+
+        {/* Polite live region announcing result count */}
+        <p role="status" aria-live="polite" className="sr-only">
+          {actions.length === 0
+            ? 'No matching results'
+            : `${actions.length} result${actions.length === 1 ? '' : 's'} available`}
+        </p>
 
         <div
           id="command-palette-list"
@@ -220,9 +258,13 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                 return (
                   <button
                     key={action.id}
+                    ref={(el) => {
+                      optionRefs.current[index] = el;
+                    }}
                     id={action.id}
                     role="option"
                     aria-selected={isActive}
+                    tabIndex={-1}
                     type="button"
                     onMouseEnter={() => setActiveIndex(index)}
                     onClick={action.onSelect}

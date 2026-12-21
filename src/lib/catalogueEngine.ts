@@ -1,15 +1,24 @@
-import { PROJECTS_CATALOGUE, SKILL_CATEGORIES } from '../data/portfolioData';
+import { PROJECT_SUMMARIES } from '../data/projectSummaries';
+import { SKILL_CATEGORIES } from '../data/skills';
 import type {
-  Project,
   ProjectDomain,
+  ProjectMaturity,
   ProjectSlug,
+  ProjectSummary,
   SkillCategory,
   SkillDomainId,
 } from '../types/portfolio';
 
 export type ProjectSortOption = 'featured' | 'recent' | 'domain' | 'maturity';
 
-const MATURITY_RANK: Record<Project['maturity'], number> = {
+export const VALID_SORT_OPTIONS: readonly ProjectSortOption[] = [
+  'featured',
+  'recent',
+  'domain',
+  'maturity',
+];
+
+const MATURITY_RANK: Record<ProjectMaturity, number> = {
   Deployed: 1,
   'Published Research': 2,
   'Active Development': 3,
@@ -18,46 +27,14 @@ const MATURITY_RANK: Record<Project['maturity'], number> = {
   Archive: 6,
 };
 
-/**
- * O(1) lookup map keyed by ProjectSlug.
- */
-export const PROJECT_BY_SLUG: ReadonlyMap<ProjectSlug, Project> = new Map(
-  PROJECTS_CATALOGUE.map((project) => [project.slug, project])
+export const ALL_PROJECTS_COUNT = PROJECT_SUMMARIES.length;
+
+export const PROJECT_SUMMARY_BY_SLUG: ReadonlyMap<ProjectSlug, ProjectSummary> = new Map(
+  PROJECT_SUMMARIES.map((project) => [project.slug, project])
 );
 
-/**
- * O(1) skill category lookup keyed by SkillDomainId.
- */
 export const SKILLS_BY_DOMAIN: ReadonlyMap<SkillDomainId, SkillCategory> = new Map(
   SKILL_CATEGORIES.map((category) => [category.id, category])
-);
-
-/**
- * Pre-normalized searchable corpus index keyed by ProjectSlug.
- */
-export const NORMALIZED_SEARCH_INDEX: ReadonlyMap<ProjectSlug, string> = new Map(
-  PROJECTS_CATALOGUE.map((project) => {
-    const searchableBlob = [
-      project.title,
-      project.shortTitle,
-      project.subtitle,
-      project.tagline,
-      project.primaryDomain,
-      project.maturity,
-      project.statusBadge,
-      ...project.domains,
-      ...project.tags,
-      project.caseStudy.problem.headline,
-      project.caseStudy.solution.headline,
-      ...project.caseStudy.technologyDecisions.map((t) => t.technology),
-      ...project.heroMetrics.map((m) => `${m.label} ${m.value}`),
-    ]
-      .join(' ')
-      .toLowerCase()
-      .trim();
-
-    return [project.slug, searchableBlob];
-  })
 );
 
 export const ALL_PROJECT_DOMAINS: readonly ProjectDomain[] = [
@@ -69,14 +46,17 @@ export const ALL_PROJECT_DOMAINS: readonly ProjectDomain[] = [
   'Research',
 ];
 
-export const FEATURED_PROJECTS: readonly Project[] = PROJECTS_CATALOGUE.filter(
+export const FEATURED_PROJECTS: readonly ProjectSummary[] = PROJECT_SUMMARIES.filter(
   (project) => project.featured
 );
 
-export function getProjectBySlug(slug: string | null | undefined): Project | undefined {
+export function getProjectSummaryBySlug(slug: string | null | undefined): ProjectSummary | undefined {
   if (!slug) return undefined;
-  return PROJECT_BY_SLUG.get(slug as ProjectSlug);
+  return PROJECT_SUMMARY_BY_SLUG.get(slug as ProjectSlug);
 }
+
+/** Backwards-compatible alias referencing lightweight summaries (no full case-study bundle import). */
+export const getProjectBySlug = getProjectSummaryBySlug;
 
 export function filterProjectsCatalogue(options: {
   selectedDomain?: ProjectDomain | 'All';
@@ -84,7 +64,7 @@ export function filterProjectsCatalogue(options: {
   searchQuery?: string;
   onlyFeatured?: boolean;
   sortBy?: ProjectSortOption;
-}): Project[] {
+}): ProjectSummary[] {
   const {
     selectedDomain = 'All',
     selectedTechTags,
@@ -96,14 +76,13 @@ export function filterProjectsCatalogue(options: {
   const normalizedQuery = searchQuery.toLowerCase().trim();
   const queryTokens = normalizedQuery ? normalizedQuery.split(/\s+/) : [];
 
-  const filtered = PROJECTS_CATALOGUE.filter((project) => {
+  const filtered = PROJECT_SUMMARIES.filter((project) => {
     if (onlyFeatured && !project.featured) {
       return false;
     }
 
     if (selectedDomain !== 'All') {
-      const domainSet = new Set<ProjectDomain>(project.domains);
-      if (!domainSet.has(selectedDomain)) {
+      if (!project.domains.includes(selectedDomain)) {
         return false;
       }
     }
@@ -118,9 +97,8 @@ export function filterProjectsCatalogue(options: {
     }
 
     if (queryTokens.length > 0) {
-      const indexedText = NORMALIZED_SEARCH_INDEX.get(project.slug) ?? '';
       for (const token of queryTokens) {
-        if (!indexedText.includes(token)) {
+        if (!project.searchText.includes(token)) {
           return false;
         }
       }

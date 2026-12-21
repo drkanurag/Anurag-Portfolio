@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Check, Copy, ExternalLink, FileText, Mail, MapPin, Send } from 'lucide-react';
 import { PROFILE_DATA } from '../data/profile';
-import { copyToClipboard, sendContactMessage } from '../lib/contact';
+import { ContactSubmissionError, copyToClipboard, sendContactMessage } from '../lib/contact';
 import { GithubIcon as Github, LinkedinIcon as Linkedin } from './BrandIcons';
 
 interface ContactSectionProps {
@@ -11,6 +11,13 @@ interface ContactSectionProps {
 const MAX_NAME = 100;
 const MAX_EMAIL = 160;
 const MAX_MESSAGE = 2500;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+interface FieldErrors {
+  name?: string;
+  email?: string;
+  message?: string;
+}
 
 export const ContactSection: React.FC<ContactSectionProps> = ({ onOpenResumeModal }) => {
   const [copiedEmail, setCopiedEmail] = useState<string | null>(null);
@@ -22,43 +29,98 @@ export const ContactSection: React.FC<ContactSectionProps> = ({ onOpenResumeModa
     subject: 'AI / Data Science Internship or Role',
     message: '',
   });
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [submitStatus, setSubmitStatus] = useState<'idle' | 'submitting' | 'success' | 'error'>(
     'idle'
   );
   const [errorMessage, setErrorMessage] = useState<string>('');
+
+  const inFlightRef = useRef(false);
+  const abortRef = useRef<AbortController | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
+
+  const scheduleClearCopy = () => {
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current);
+    }
+    copyTimerRef.current = window.setTimeout(() => {
+      setCopiedEmail(null);
+      setCopyFailed(null);
+    }, 3000);
+  };
 
   const handleCopy = async (email: string) => {
     setCopyFailed(null);
     const ok = await copyToClipboard(email);
     if (ok) {
       setCopiedEmail(email);
-      window.setTimeout(() => setCopiedEmail(null), 2500);
     } else {
       setCopyFailed(email);
-      window.setTimeout(() => setCopyFailed(null), 3500);
     }
+    scheduleClearCopy();
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (submitStatus === 'submitting') return;
+  const validateFields = (name: string, email: string, message: string): FieldErrors => {
+    const errors: FieldErrors = {};
+    if (!name) errors.name = 'Please enter your name.';
+    else if (name.length > MAX_NAME) errors.name = `Name must be at most ${MAX_NAME} characters.`;
 
-    const trimmedName = formState.name.trim();
-    const trimmedEmail = formState.email.trim();
-    const trimmedMessage = formState.message.trim();
+    if (!email) errors.email = 'Please enter your email address.';
+    else if (!EMAIL_PATTERN.test(email)) errors.email = 'Please enter a valid email address.';
+    else if (email.length > MAX_EMAIL)
+      errors.email = `Email must be at most ${MAX_EMAIL} characters.`;
 
-    if (!trimmedName || !trimmedEmail || !trimmedMessage) {
+    if (!message) errors.message = 'Please enter a message.';
+    else if (message.length > MAX_MESSAGE)
+      errors.message = `Message must be at most ${MAX_MESSAGE} characters.`;
+
+    return errors;
+  };
+
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
+    if (inFlightRef.current || submitStatus === 'submitting') return;
+
+    const form = event.currentTarget;
+    const name = formState.name.trim();
+    const email = formState.email.trim();
+    const message = formState.message.trim();
+
+    const errors = validateFields(name, email, message);
+    setFieldErrors(errors);
+
+    if (Object.keys(errors).length > 0) {
       setSubmitStatus('error');
-      setErrorMessage('Please fill in your name, email address, and message.');
+      setErrorMessage('Please correct the highlighted fields and try again.');
+      if (!form.checkValidity()) {
+        form.reportValidity();
+      }
+      return;
+    }
+
+    if (!form.checkValidity()) {
+      form.reportValidity();
       return;
     }
 
     if (honeypot) {
-      // Silently ignore spam bot submissions
       setSubmitStatus('success');
       return;
     }
 
+    inFlightRef.current = true;
+    const controller = new AbortController();
+    abortRef.current = controller;
     setSubmitStatus('submitting');
     setErrorMessage('');
 
@@ -66,15 +128,16 @@ export const ContactSection: React.FC<ContactSectionProps> = ({ onOpenResumeModa
       await sendContactMessage(
         PROFILE_DATA.contacts.formspreeEndpoint,
         {
-          name: trimmedName,
-          email: trimmedEmail,
+          name,
+          email,
           subject: formState.subject,
-          message: trimmedMessage,
+          message,
           _gotcha: honeypot,
         },
-        10000
+        { timeoutMs: 10000, signal: controller.signal }
       );
       setSubmitStatus('success');
+      setFieldErrors({});
       setFormState({
         name: '',
         email: '',
@@ -82,15 +145,24 @@ export const ContactSection: React.FC<ContactSectionProps> = ({ onOpenResumeModa
         message: '',
       });
     } catch (err) {
-      // Preserve unsent message so user never loses their draft
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        return;
+      }
       setSubmitStatus('error');
-      setErrorMessage(
-        err instanceof DOMException && err.name === 'AbortError'
-          ? 'The request timed out after 10 seconds. Your message has been preserved below — please try again or use direct email.'
-          : 'Unable to send right now. Your message has been preserved below — please try again or email directly.'
-      );
+      if (err instanceof ContactSubmissionError) {
+        setErrorMessage(err.message);
+      } else {
+        setErrorMessage(
+          'Unable to send right now. Your message has been preserved below — please try again or email directly.'
+        );
+      }
+    } finally {
+      inFlightRef.current = false;
+      abortRef.current = null;
     }
   };
+
+  const isSubmitting = submitStatus === 'submitting';
 
   return (
     <section
@@ -98,7 +170,6 @@ export const ContactSection: React.FC<ContactSectionProps> = ({ onOpenResumeModa
       className="py-16 sm:py-20 max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 border-t border-border-glass"
     >
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
-        {/* Left: Direct contact info */}
         <div className="lg:col-span-5">
           <p className="text-xs font-semibold uppercase tracking-wider text-primary-container mb-1">
             Contact
@@ -199,11 +270,9 @@ export const ContactSection: React.FC<ContactSectionProps> = ({ onOpenResumeModa
           </div>
         </div>
 
-        {/* Right: Accessible contact form */}
         <div className="lg:col-span-7">
           <div className="card-surface rounded-2xl p-6 sm:p-8 shadow-card">
-            <form onSubmit={handleSubmit} noValidate className="space-y-4">
-              {/* Anti-spam honeypot */}
+            <form onSubmit={handleSubmit} className="space-y-4">
               <div className="hidden" aria-hidden="true">
                 <label htmlFor="website_field">Leave blank</label>
                 <input
@@ -228,14 +297,26 @@ export const ContactSection: React.FC<ContactSectionProps> = ({ onOpenResumeModa
                   <input
                     id="contact_name"
                     required
+                    disabled={isSubmitting}
                     type="text"
                     maxLength={MAX_NAME}
+                    aria-invalid={Boolean(fieldErrors.name)}
+                    aria-describedby={fieldErrors.name ? 'contact_name_error' : undefined}
                     value={formState.name}
-                    onChange={(e) => setFormState({ ...formState, name: e.target.value })}
+                    onChange={(e) => {
+                      setFormState({ ...formState, name: e.target.value });
+                      if (fieldErrors.name) setFieldErrors({ ...fieldErrors, name: undefined });
+                    }}
                     placeholder="Jane Doe"
-                    className="w-full rounded-lg bg-surface-base border border-border-glass px-3.5 py-2.5 text-sm text-text-primary placeholder:text-text-muted/70 focus:border-primary-container outline-none"
+                    className="w-full rounded-lg bg-surface-base border border-border-glass px-3.5 py-2.5 text-sm text-text-primary placeholder:text-text-muted/70 focus:border-primary-container outline-none disabled:opacity-60"
                   />
+                  {fieldErrors.name && (
+                    <p id="contact_name_error" role="alert" className="text-[11px] text-error mt-1">
+                      {fieldErrors.name}
+                    </p>
+                  )}
                 </div>
+
                 <div>
                   <label
                     htmlFor="contact_email"
@@ -246,13 +327,24 @@ export const ContactSection: React.FC<ContactSectionProps> = ({ onOpenResumeModa
                   <input
                     id="contact_email"
                     required
+                    disabled={isSubmitting}
                     type="email"
                     maxLength={MAX_EMAIL}
+                    aria-invalid={Boolean(fieldErrors.email)}
+                    aria-describedby={fieldErrors.email ? 'contact_email_error' : undefined}
                     value={formState.email}
-                    onChange={(e) => setFormState({ ...formState, email: e.target.value })}
+                    onChange={(e) => {
+                      setFormState({ ...formState, email: e.target.value });
+                      if (fieldErrors.email) setFieldErrors({ ...fieldErrors, email: undefined });
+                    }}
                     placeholder="name@company.com"
-                    className="w-full rounded-lg bg-surface-base border border-border-glass px-3.5 py-2.5 text-sm text-text-primary placeholder:text-text-muted/70 focus:border-primary-container outline-none"
+                    className="w-full rounded-lg bg-surface-base border border-border-glass px-3.5 py-2.5 text-sm text-text-primary placeholder:text-text-muted/70 focus:border-primary-container outline-none disabled:opacity-60"
                   />
+                  {fieldErrors.email && (
+                    <p id="contact_email_error" role="alert" className="text-[11px] text-error mt-1">
+                      {fieldErrors.email}
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -265,9 +357,10 @@ export const ContactSection: React.FC<ContactSectionProps> = ({ onOpenResumeModa
                 </label>
                 <select
                   id="contact_subject"
+                  disabled={isSubmitting}
                   value={formState.subject}
                   onChange={(e) => setFormState({ ...formState, subject: e.target.value })}
-                  className="w-full rounded-lg bg-surface-base border border-border-glass px-3.5 py-2.5 text-sm text-text-primary focus:border-primary-container outline-none"
+                  className="w-full rounded-lg bg-surface-base border border-border-glass px-3.5 py-2.5 text-sm text-text-primary focus:border-primary-container outline-none disabled:opacity-60"
                 >
                   <option>AI / Data Science Internship or Role</option>
                   <option>Data Engineering &amp; Backend Opportunities</option>
@@ -291,13 +384,29 @@ export const ContactSection: React.FC<ContactSectionProps> = ({ onOpenResumeModa
                 <textarea
                   id="contact_message"
                   required
+                  disabled={isSubmitting}
                   rows={4}
                   maxLength={MAX_MESSAGE}
+                  aria-invalid={Boolean(fieldErrors.message)}
+                  aria-describedby={fieldErrors.message ? 'contact_message_error' : undefined}
                   value={formState.message}
-                  onChange={(e) => setFormState({ ...formState, message: e.target.value })}
+                  onChange={(e) => {
+                    setFormState({ ...formState, message: e.target.value });
+                    if (fieldErrors.message)
+                      setFieldErrors({ ...fieldErrors, message: undefined });
+                  }}
                   placeholder="Share role details, project scope, or a quick hello..."
-                  className="w-full rounded-lg bg-surface-base border border-border-glass px-3.5 py-2.5 text-sm text-text-primary placeholder:text-text-muted/70 focus:border-primary-container outline-none resize-y"
+                  className="w-full rounded-lg bg-surface-base border border-border-glass px-3.5 py-2.5 text-sm text-text-primary placeholder:text-text-muted/70 focus:border-primary-container outline-none resize-y disabled:opacity-60"
                 />
+                {fieldErrors.message && (
+                  <p
+                    id="contact_message_error"
+                    role="alert"
+                    className="text-[11px] text-error mt-1"
+                  >
+                    {fieldErrors.message}
+                  </p>
+                )}
               </div>
 
               {submitStatus === 'success' && (
@@ -309,7 +418,7 @@ export const ContactSection: React.FC<ContactSectionProps> = ({ onOpenResumeModa
                 </div>
               )}
 
-              {submitStatus === 'error' && (
+              {submitStatus === 'error' && errorMessage && (
                 <div
                   role="alert"
                   className="p-3.5 rounded-lg bg-accent-warning/10 border border-accent-warning/40 text-text-primary text-xs space-y-2"
@@ -332,11 +441,11 @@ export const ContactSection: React.FC<ContactSectionProps> = ({ onOpenResumeModa
 
                 <button
                   type="submit"
-                  disabled={submitStatus === 'submitting'}
+                  disabled={isSubmitting}
                   className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-primary-container text-on-accent text-sm font-semibold hover:opacity-90 disabled:opacity-60 transition-opacity shrink-0"
                 >
                   <Send className="w-4 h-4" />
-                  <span>{submitStatus === 'submitting' ? 'Sending...' : 'Send Message'}</span>
+                  <span>{isSubmitting ? 'Sending...' : 'Send Message'}</span>
                 </button>
               </div>
             </form>

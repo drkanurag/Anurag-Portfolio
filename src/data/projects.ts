@@ -26,32 +26,23 @@ function mapLegacyDomain(domain: string): ProjectDomain {
   }
 }
 
-function normalizeMetric(
-  metric: { label: string; value: string; detail: string; verified?: boolean },
-  slug: string
-): ProjectMetric {
-  let evidenceStatus: EvidenceStatus = 'documented';
-  if (slug === 'blume-research' && metric.label.toLowerCase().includes('map')) {
-    evidenceStatus = 'simulated';
-  } else if (metric.verified === false) {
-    evidenceStatus = 'target';
-  } else if (
-    metric.value.includes('48 ms') ||
-    metric.value.includes('45–55') ||
-    metric.value.includes('85.1') ||
-    metric.value.includes('88.5') ||
-    metric.label.toLowerCase().includes('latency')
-  ) {
-    evidenceStatus = 'documented';
-  } else if (slug === 'blume-research' && metric.label.toLowerCase().includes('ijcrt')) {
-    evidenceStatus = 'published';
-  }
+function normalizeMetric(metric: {
+  label: string;
+  value: string;
+  detail: string;
+  evidenceStatus?: EvidenceStatus;
+  evidenceUrl?: string;
+  methodology?: string;
+  measuredAt?: string;
+}): ProjectMetric {
   return {
     label: metric.label,
     value: metric.value,
     detail: metric.detail,
-    verified: metric.verified,
-    evidenceStatus,
+    evidenceStatus: metric.evidenceStatus ?? 'unverified',
+    ...(metric.evidenceUrl ? { evidenceUrl: metric.evidenceUrl } : {}),
+    ...(metric.methodology ? { methodology: metric.methodology } : {}),
+    ...(metric.measuredAt ? { measuredAt: metric.measuredAt } : {}),
   };
 }
 
@@ -143,8 +134,8 @@ const normalizedLegacyProjects: Project[] = (LEGACY_PROJECTS_RAW as readonly Rec
     const slug = raw.slug as ProjectSlug;
     const meta = LEGACY_METADATA[slug];
     const links = (raw.links as Record<string, string | undefined>) ?? {};
-    const heroMetrics = ((raw.heroMetrics as Array<{ label: string; value: string; detail: string; verified?: boolean }>) ?? []).map(
-      (m) => normalizeMetric(m, slug)
+    const heroMetrics = ((raw.heroMetrics as Array<{ label: string; value: string; detail: string; evidenceStatus?: EvidenceStatus }>) ?? []).map(
+      (m) => normalizeMetric(m)
     );
     const cs = raw.caseStudy as Project['caseStudy'];
     const rawDomains = (raw.domains as string[]) ?? [];
@@ -183,7 +174,7 @@ const normalizedLegacyProjects: Project[] = (LEGACY_PROJECTS_RAW as readonly Rec
         ...cs,
         results: {
           ...cs.results,
-          metrics: cs.results.metrics.map((m) => normalizeMetric(m, slug)),
+          metrics: cs.results.metrics.map((m) => normalizeMetric(m)),
         },
       },
     };

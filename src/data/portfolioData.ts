@@ -1,5 +1,5 @@
 export { PROFILE_DATA } from './profile';
-export { PROJECTS_CATALOGUE, PROJECT_SUMMARIES } from './projects';
+export { PROJECT_SUMMARIES } from './projectSummaries';
 export { SKILL_CATEGORIES } from './skills';
 export { TIMELINE_ITEMS } from './experience';
 export { BLUME_RESEARCH_DATA } from './research';

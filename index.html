@@ -36,33 +36,7 @@
       name="twitter:image"
       content="https://drkanurag.github.io/Anurag-Portfolio/og-image.png"
     />
-    <script>
-      (function () {
-        try {
-          var savedTheme = localStorage.getItem('portfolio-theme');
-          var theme =
-            savedTheme === 'light' || savedTheme === 'dark'
-              ? savedTheme
-              : window.matchMedia('(prefers-color-scheme: light)').matches
-                ? 'light'
-                : 'dark';
-          document.documentElement.dataset.theme = theme;
-          var meta = document.getElementById('meta-theme-color');
-          if (meta) meta.setAttribute('content', theme === 'light' ? '#f8fafc' : '#060911');
-
-          var savedMotion = localStorage.getItem('portfolio-motion');
-          var motion =
-            savedMotion === 'reduced' || savedMotion === 'normal'
-              ? savedMotion
-              : window.matchMedia('(prefers-reduced-motion: reduce)').matches
-                ? 'reduced'
-                : 'normal';
-          document.documentElement.dataset.motion = motion;
-        } catch (e) {
-          document.documentElement.dataset.theme = 'dark';
-        }
-      })();
-    </script>
+    <script src="%BASE_URL%theme-init.js"></script>
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",

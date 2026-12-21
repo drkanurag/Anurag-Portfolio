@@ -1,4 +1,4 @@
-import React, { lazy, Suspense } from 'react';
+import React, { lazy, Suspense, useEffect, useRef } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -7,11 +7,13 @@ import {
   CheckCircle2,
   ExternalLink,
 } from 'lucide-react';
-import { PROJECTS_CATALOGUE } from '../data/portfolioData';
+import { PROJECT_SUMMARIES } from '../data/projectSummaries';
 import { buildProjectHref } from '../lib/routing';
+import { getSafeExternalUrl } from '../lib/urlValidation';
 import { Project, ProjectSlug } from '../types/portfolio';
 import { GithubIcon as Github } from './BrandIcons';
 import { CaseStudyEngineering } from './CaseStudyEngineering';
+import { ErrorBoundary } from './ErrorBoundary';
 import { EvidenceBadge } from './EvidenceBadge';
 
 const InteractiveProjectLab = lazy(() =>
@@ -22,6 +24,8 @@ const InteractiveProjectLab = lazy(() =>
 
 interface ProjectCaseStudyPageProps {
   project: Project;
+  section?: string;
+  reducedMotion: boolean;
   onClose: () => void;
   onSelectProject: (slug: ProjectSlug) => void;
 }
@@ -38,20 +42,60 @@ const TOC_ITEMS = [
 
 export const ProjectCaseStudyPage: React.FC<ProjectCaseStudyPageProps> = ({
   project,
+  section,
+  reducedMotion,
   onClose,
   onSelectProject,
 }) => {
-  const currentIndex = PROJECTS_CATALOGUE.findIndex((p) => p.slug === project.slug);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const currentIndex = PROJECT_SUMMARIES.findIndex((p) => p.slug === project.slug);
   const prevProject =
     currentIndex > 0
-      ? PROJECTS_CATALOGUE[currentIndex - 1]
-      : PROJECTS_CATALOGUE[PROJECTS_CATALOGUE.length - 1];
+      ? PROJECT_SUMMARIES[currentIndex - 1]
+      : PROJECT_SUMMARIES[PROJECT_SUMMARIES.length - 1];
   const nextProject =
-    currentIndex < PROJECTS_CATALOGUE.length - 1
-      ? PROJECTS_CATALOGUE[currentIndex + 1]
-      : PROJECTS_CATALOGUE[0];
+    currentIndex < PROJECT_SUMMARIES.length - 1
+      ? PROJECT_SUMMARIES[currentIndex + 1]
+      : PROJECT_SUMMARIES[0];
+
+  // Focus heading on new project load
+  useEffect(() => {
+    if (section) return;
+    headingRef.current?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, [project.slug, section]);
+
+  // Route-preserving section scroll when ?section=... is specified
+  useEffect(() => {
+    if (!section) return;
+    const target = document.getElementById(section);
+    if (target) {
+      target.scrollIntoView({
+        behavior: reducedMotion ? 'auto' : 'smooth',
+        block: 'start',
+      });
+    }
+  }, [project.slug, section, reducedMotion]);
+
+  const handleTocClick = (e: React.MouseEvent<HTMLAnchorElement>, sectionId: string) => {
+    e.preventDefault();
+    const nextHref = buildProjectHref(project.slug, sectionId);
+    window.history.replaceState(window.history.state, '', nextHref);
+    const el = document.getElementById(sectionId);
+    if (el) {
+      el.scrollIntoView({
+        behavior: reducedMotion ? 'auto' : 'smooth',
+        block: 'start',
+      });
+    }
+  };
 
   const { caseStudy } = project;
+  const liveUrl = getSafeExternalUrl(project.links.liveDemo);
+  const secondaryUrl = getSafeExternalUrl(project.links.secondaryDemo);
+  const paperUrl = getSafeExternalUrl(project.links.paperUrl);
+  const paperPdfUrl = getSafeExternalUrl(project.links.paperPdfUrl);
+  const githubUrl = getSafeExternalUrl(project.links.github);
 
   return (
     <div className="pb-20 min-h-screen bg-surface-base">
@@ -106,12 +150,14 @@ export const ProjectCaseStudyPage: React.FC<ProjectCaseStudyPageProps> = ({
                 {TOC_ITEMS.map((item) => (
                   <li key={item.id}>
                     <a
-                      href={`#${item.id}`}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        document.getElementById(item.id)?.scrollIntoView({ behavior: 'smooth' });
-                      }}
-                      className="block py-1 px-2 rounded-md text-text-muted hover:text-primary-container hover:bg-surface-elevated transition-colors"
+                      href={buildProjectHref(project.slug, item.id)}
+                      onClick={(e) => handleTocClick(e, item.id)}
+                      aria-current={section === item.id ? 'location' : undefined}
+                      className={`block py-1 px-2 rounded-md transition-colors ${
+                        section === item.id
+                          ? 'bg-primary-container/10 text-primary-container font-medium'
+                          : 'text-text-muted hover:text-primary-container hover:bg-surface-elevated'
+                      }`}
                     >
                       {item.label}
                     </a>
@@ -131,11 +177,8 @@ export const ProjectCaseStudyPage: React.FC<ProjectCaseStudyPageProps> = ({
               {TOC_ITEMS.map((item) => (
                 <a
                   key={item.id}
-                  href={`#${item.id}`}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    document.getElementById(item.id)?.scrollIntoView({ behavior: 'smooth' });
-                  }}
+                  href={buildProjectHref(project.slug, item.id)}
+                  onClick={(e) => handleTocClick(e, item.id)}
                   className="px-3 py-1.5 rounded-full bg-surface-card border border-border-glass text-xs text-text-muted whitespace-nowrap hover:text-primary-container"
                 >
                   {item.label}
@@ -159,7 +202,11 @@ export const ProjectCaseStudyPage: React.FC<ProjectCaseStudyPageProps> = ({
                 </span>
               </div>
 
-              <h1 className="font-display text-3xl sm:text-4xl font-bold text-text-primary tracking-tight">
+              <h1
+                ref={headingRef}
+                tabIndex={-1}
+                className="font-display text-3xl sm:text-4xl font-bold text-text-primary tracking-tight focus:outline-none"
+              >
                 {project.title}
               </h1>
               <p className="text-xs sm:text-sm font-mono text-accent-secondary mt-2">
@@ -178,30 +225,52 @@ export const ProjectCaseStudyPage: React.FC<ProjectCaseStudyPageProps> = ({
                 </div>
               )}
 
-              {/* Metrics Strip */}
+              {/* Evidence-Backed Metrics Strip */}
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 mt-6 pt-6 border-t border-border-glass">
-                {project.heroMetrics.map((m) => (
-                  <div
-                    key={m.label}
-                    className="p-3.5 rounded-xl bg-surface-elevated border border-border-glass"
-                  >
-                    <div className="text-[11px] text-text-muted">{m.label}</div>
-                    <div className="font-display text-lg font-bold text-text-primary mt-0.5">
-                      {m.value}
+                {project.heroMetrics.map((m) => {
+                  const evidenceHref = getSafeExternalUrl(m.evidenceUrl);
+                  return (
+                    <div
+                      key={m.label}
+                      className="p-3.5 rounded-xl bg-surface-elevated border border-border-glass flex flex-col justify-between gap-2"
+                    >
+                      <div>
+                        <div className="text-[11px] text-text-muted">{m.label}</div>
+                        <div className="font-display text-lg font-bold text-text-primary mt-0.5">
+                          {m.value}
+                        </div>
+                        <div className="text-[11px] text-text-muted mt-1 leading-snug">
+                          {m.detail}
+                        </div>
+                        {m.methodology && (
+                          <p className="text-[10px] text-text-muted mt-1.5 leading-snug">
+                            {m.methodology}
+                          </p>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <EvidenceBadge status={m.evidenceStatus} />
+                        {evidenceHref && (
+                          <a
+                            href={evidenceHref}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-[11px] text-primary-container underline"
+                          >
+                            View supporting evidence
+                          </a>
+                        )}
+                      </div>
                     </div>
-                    <div className="text-[11px] text-text-muted mt-1 leading-snug">{m.detail}</div>
-                    <div className="mt-2">
-                      <EvidenceBadge status={m.evidenceStatus} />
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
 
               {/* Action links */}
               <div className="mt-6 pt-5 border-t border-border-glass flex flex-wrap items-center gap-2.5">
-                {project.links.liveDemo && (
+                {liveUrl && (
                   <a
-                    href={project.links.liveDemo}
+                    href={liveUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-primary-container text-on-accent text-xs font-semibold hover:opacity-90 transition-opacity"
@@ -210,9 +279,9 @@ export const ProjectCaseStudyPage: React.FC<ProjectCaseStudyPageProps> = ({
                     <ExternalLink className="w-3.5 h-3.5" />
                   </a>
                 )}
-                {project.links.secondaryDemo && (
+                {secondaryUrl && (
                   <a
-                    href={project.links.secondaryDemo}
+                    href={secondaryUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-lg bg-surface-elevated border border-border-glass text-text-primary hover:border-primary-container text-xs font-medium transition-colors"
@@ -221,9 +290,9 @@ export const ProjectCaseStudyPage: React.FC<ProjectCaseStudyPageProps> = ({
                     <ExternalLink className="w-3.5 h-3.5" />
                   </a>
                 )}
-                {project.links.paperUrl && (
+                {paperUrl && (
                   <a
-                    href={project.links.paperUrl}
+                    href={paperUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-lg bg-accent-secondary text-on-accent text-xs font-semibold"
@@ -232,9 +301,9 @@ export const ProjectCaseStudyPage: React.FC<ProjectCaseStudyPageProps> = ({
                     <span>View Published Paper</span>
                   </a>
                 )}
-                {project.links.paperPdfUrl && (
+                {paperPdfUrl && (
                   <a
-                    href={project.links.paperPdfUrl}
+                    href={paperPdfUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-lg bg-surface-elevated border border-border-glass text-text-primary hover:border-primary-container text-xs font-medium"
@@ -243,9 +312,9 @@ export const ProjectCaseStudyPage: React.FC<ProjectCaseStudyPageProps> = ({
                     <ExternalLink className="w-3.5 h-3.5" />
                   </a>
                 )}
-                {project.links.github && (
+                {githubUrl && (
                   <a
-                    href={project.links.github}
+                    href={githubUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-lg bg-surface-elevated border border-border-glass text-text-primary hover:border-primary-container text-xs font-medium"
@@ -262,22 +331,28 @@ export const ProjectCaseStudyPage: React.FC<ProjectCaseStudyPageProps> = ({
               <p className="text-xs font-semibold uppercase tracking-wider text-primary-container mb-3">
                 Interactive Demonstration
               </p>
-              <Suspense
-                fallback={
-                  <div
-                    role="status"
-                    className="card-surface rounded-2xl p-6 text-center text-xs text-text-muted"
-                  >
-                    Loading interactive demonstration...
-                  </div>
-                }
+              <ErrorBoundary
+                fallbackTitle="Interactive demo failed to load"
+                resetKey={project.slug}
               >
-                <InteractiveProjectLab
-                  key={project.slug}
-                  demoType={project.interactiveDemoType}
-                  project={project}
-                />
-              </Suspense>
+                <Suspense
+                  fallback={
+                    <div
+                      role="status"
+                      className="card-surface rounded-2xl p-6 text-center text-xs text-text-muted"
+                    >
+                      Loading interactive demonstration...
+                    </div>
+                  }
+                >
+                  <InteractiveProjectLab
+                    key={project.slug}
+                    demoType={project.interactiveDemoType}
+                    patternName={caseStudy.architecture.patternName}
+                    summary={caseStudy.architecture.summary}
+                  />
+                </Suspense>
+              </ErrorBoundary>
             </section>
 
             {/* Problem & Solution */}
@@ -329,7 +404,7 @@ export const ProjectCaseStudyPage: React.FC<ProjectCaseStudyPageProps> = ({
               </section>
             </div>
 
-            {/* Architecture & Data Pipeline */}
+            {/* Architecture */}
             <section
               id="cs-architecture"
               className="card-surface rounded-2xl p-6 sm:p-8 scroll-mt-24"
@@ -426,7 +501,7 @@ export const ProjectCaseStudyPage: React.FC<ProjectCaseStudyPageProps> = ({
               </div>
             </section>
 
-            {/* Challenges, Testing & Outcomes */}
+            {/* Challenges & Evidence */}
             <div id="cs-challenges" className="grid grid-cols-1 xl:grid-cols-12 gap-6 scroll-mt-24">
               <section className="xl:col-span-7 card-surface rounded-2xl p-6">
                 <p className="text-xs font-semibold uppercase tracking-wider text-accent-warning mb-1">
@@ -472,23 +547,39 @@ export const ProjectCaseStudyPage: React.FC<ProjectCaseStudyPageProps> = ({
                 </div>
 
                 <div className="space-y-2.5">
-                  {caseStudy.results.metrics.map((m) => (
-                    <div
-                      key={m.label}
-                      className="p-3.5 rounded-xl bg-surface-elevated border border-border-glass"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <span className="text-xs font-semibold text-text-primary">{m.label}</span>
-                        <span className="font-mono text-xs font-bold text-accent-success shrink-0">
-                          {m.value}
-                        </span>
+                  {caseStudy.results.metrics.map((m) => {
+                    const evidenceHref = getSafeExternalUrl(m.evidenceUrl);
+                    return (
+                      <div
+                        key={m.label}
+                        className="p-3.5 rounded-xl bg-surface-elevated border border-border-glass"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="text-xs font-semibold text-text-primary">{m.label}</span>
+                          <span className="font-mono text-xs font-bold text-accent-success shrink-0">
+                            {m.value}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-text-muted mt-1">{m.detail}</p>
+                        {m.methodology && (
+                          <p className="text-[10px] text-text-muted mt-1">{m.methodology}</p>
+                        )}
+                        <div className="mt-2 flex flex-wrap items-center gap-2">
+                          <EvidenceBadge status={m.evidenceStatus} />
+                          {evidenceHref && (
+                            <a
+                              href={evidenceHref}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-[11px] text-primary-container underline"
+                            >
+                              View supporting evidence
+                            </a>
+                          )}
+                        </div>
                       </div>
-                      <p className="text-[11px] text-text-muted mt-1">{m.detail}</p>
-                      <div className="mt-2">
-                        <EvidenceBadge status={m.evidenceStatus} />
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
 
                 {caseStudy.testingAndValidation && caseStudy.testingAndValidation.length > 0 && (
@@ -506,7 +597,6 @@ export const ProjectCaseStudyPage: React.FC<ProjectCaseStudyPageProps> = ({
               </section>
             </div>
 
-            {/* Optional system design & DSA details when relevant */}
             <CaseStudyEngineering caseStudy={caseStudy} />
 
             {/* Limitations & Roadmap */}

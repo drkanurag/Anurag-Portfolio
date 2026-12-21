@@ -45,3 +45,7 @@ if (!HTMLDialogElement.prototype.close) {
     this.removeAttribute('open');
   };
 }
+
+if (!Element.prototype.scrollIntoView) {
+  Element.prototype.scrollIntoView = vi.fn();
+}
