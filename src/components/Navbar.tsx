@@ -1,14 +1,16 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,
-  Command,
   FileText,
   Menu,
   Moon,
+  Pause,
+  Play,
+  Search,
   Sun,
-  Terminal,
   X,
 } from 'lucide-react';
+import { STATIC_NAV_ROUTES } from '../lib/catalogueEngine';
 import { ProjectSlug } from '../types/portfolio';
 
 interface NavbarProps {
@@ -24,20 +26,6 @@ interface NavbarProps {
   onToggleReducedMotion: () => void;
 }
 
-interface NavItem {
-  id: string;
-  label: string;
-}
-
-const NAV_ITEMS: readonly NavItem[] = [
-  { id: 'hero', label: 'About' },
-  { id: 'projects', label: 'Projects' },
-  { id: 'skills', label: 'Skills' },
-  { id: 'experience', label: 'Experience' },
-  { id: 'research', label: 'Research' },
-  { id: 'contact', label: 'Contact' },
-];
-
 export const Navbar: React.FC<NavbarProps> = ({
   activeSection,
   activeCaseStudySlug,
@@ -47,8 +35,20 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenResumeModal,
   theme,
   onToggleTheme,
+  reducedMotion,
+  onToggleReducedMotion,
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && mobileMenuOpen) {
+        setMobileMenuOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileMenuOpen]);
 
   const handleNavClick = (sectionId: string) => {
     setMobileMenuOpen(false);
@@ -56,155 +56,220 @@ export const Navbar: React.FC<NavbarProps> = ({
   };
 
   return (
-    <header className="fixed top-0 left-0 right-0 z-50 bg-surface-glass backdrop-blur-md border-b border-border-glass shadow-[0_20px_40px_rgba(0,0,0,0.65)]">
-      <div className="flex justify-between items-center w-full px-space-md sm:px-space-xl max-w-[1320px] mx-auto py-space-sm">
-        {/* Brand Logo / Identity */}
-        <div className="flex items-center gap-space-sm">
-          <button
-            type="button"
-            onClick={() => handleNavClick('hero')}
-            className="flex items-center gap-2 group text-left focus:outline-none"
-          >
-            <span className="w-2.5 h-2.5 rounded-full bg-primary-container shadow-[0_0_10px_#00F0FF] animate-pulse shrink-0" />
-            <span className="text-title-md font-title-md tracking-wider text-text-primary uppercase group-hover:text-primary-container transition-colors">
-              ANURAG PODDER // AI ARCHITECT
-            </span>
-          </button>
-
-          {activeCaseStudySlug && (
+    <header className="fixed top-0 left-0 right-0 z-50 h-16 md:h-[72px] bg-surface-glass backdrop-blur-md border-b border-border-glass/80">
+      <div className="flex h-full items-center justify-between gap-2 w-full max-w-[1320px] mx-auto px-3 sm:px-6 lg:px-8">
+        {/* Left: Compact brand & optional back button */}
+        <div className="flex items-center gap-2 min-w-0 shrink">
+          {activeCaseStudySlug ? (
             <button
               type="button"
               onClick={onCloseCaseStudy}
-              className="ml-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-DEFAULT bg-primary-container/10 hover:bg-primary-container/20 border border-primary-container/40 text-primary-container font-label-code text-label-code transition"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-surface-elevated border border-border-glass text-text-primary hover:border-primary-container hover:text-primary-container text-xs sm:text-sm font-medium whitespace-nowrap shrink-0 transition-colors"
             >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Back to Overview</span>
+              <ArrowLeft className="w-4 h-4 shrink-0" />
+              <span className="sm:hidden">Back</span>
+              <span className="hidden sm:inline">All Projects</span>
             </button>
-          )}
+          ) : null}
+
+          <a
+            href="#hero"
+            onClick={(e) => {
+              e.preventDefault();
+              handleNavClick('hero');
+            }}
+            className="flex items-center gap-2 min-w-0 text-text-primary hover:text-primary-container transition-colors"
+          >
+            <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-primary-container text-on-accent font-display font-bold text-sm shrink-0">
+              AP
+            </span>
+            <span
+              className={`font-display font-bold text-sm sm:text-base tracking-tight truncate ${
+                activeCaseStudySlug ? 'hidden sm:inline' : 'inline'
+              }`}
+            >
+              Anurag Podder
+            </span>
+          </a>
         </div>
 
-        {/* Desktop Navigation Links */}
-        <nav aria-label="Primary Navigation" className="hidden lg:flex items-center gap-6">
-          {NAV_ITEMS.map((item) => {
+        {/* Center: Desktop navigation */}
+        <nav
+          aria-label="Primary navigation"
+          className="hidden lg:flex items-center gap-6 shrink-0"
+        >
+          {STATIC_NAV_ROUTES.map((item) => {
             const isActive = !activeCaseStudySlug && activeSection === item.id;
             return (
-              <button
+              <a
                 key={item.id}
-                type="button"
-                onClick={() => handleNavClick(item.id)}
-                className={`font-label-code text-label-code transition-colors ${
+                href={item.href}
+                onClick={(e) => {
+                  e.preventDefault();
+                  handleNavClick(item.id);
+                }}
+                aria-current={isActive ? 'location' : undefined}
+                className={`text-sm font-medium py-1 border-b-2 transition-colors ${
                   isActive
-                    ? 'text-primary-container border-b-2 border-primary-container pb-1 font-semibold'
-                    : 'text-text-muted hover:text-text-primary'
+                    ? 'text-primary-container border-primary-container'
+                    : 'text-text-muted border-transparent hover:text-text-primary'
                 }`}
               >
                 {item.label}
-              </button>
+              </a>
             );
           })}
         </nav>
 
-        {/* Trailing Action Cluster */}
-        <div className="flex items-center gap-space-xs sm:gap-space-sm">
-          {/* Cmd+K Quick Filter Pill */}
+        {/* Right: Actions */}
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {/* Search / Command palette */}
           <button
             type="button"
             onClick={onOpenCommandPalette}
-            title="Search command palette (Ctrl+K / Cmd+K)"
-            className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-DEFAULT bg-surface-card border border-border-glass text-text-muted hover:text-text-primary hover:border-glow font-label-code text-label-code transition-all"
+            aria-label="Search portfolio"
+            title="Search portfolio (Ctrl+K / Cmd+K)"
+            className="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-lg bg-surface-card border border-border-glass text-text-muted hover:text-text-primary hover:border-primary-container text-xs transition-colors"
           >
-            <Command className="w-3.5 h-3.5 text-primary-container" />
-            <span className="text-[11px]">Search</span>
-            <kbd className="px-1 py-0.5 rounded bg-surface-container-high text-[10px] text-text-muted border border-outline-variant/30">
-              ⌘K
+            <Search className="w-4 h-4 text-primary-container shrink-0" />
+            <span className="hidden md:inline">Search</span>
+            <kbd className="hidden xl:inline px-1.5 py-0.5 rounded bg-surface-elevated text-[10px] font-mono text-text-muted border border-border-glass">
+              Ctrl K
             </kbd>
           </button>
 
-          {/* Deploy Contact CTA */}
-          <button
-            type="button"
-            onClick={() => handleNavClick('contact')}
-            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-DEFAULT text-surface-base bg-primary-container font-label-code text-label-code font-bold hover:shadow-[0_0_16px_rgba(0,240,255,0.4)] active:scale-95 transition-all"
-          >
-            <Terminal className="w-3.5 h-3.5" />
-            <span>Deploy Contact</span>
-          </button>
-
-          {/* Resume Modal Trigger */}
+          {/* Résumé button (desktop/tablet) */}
           <button
             type="button"
             onClick={onOpenResumeModal}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-DEFAULT border border-border-glass text-text-primary hover:border-glow hover:text-primary-container font-label-code text-label-code active:scale-95 transition-all"
+            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border-glass bg-surface-card text-text-primary hover:border-primary-container hover:text-primary-container text-xs sm:text-sm font-medium transition-colors"
           >
-            <FileText className="w-3.5 h-3.5 text-primary-container" />
-            <span>Resume.sys</span>
+            <FileText className="w-4 h-4 text-primary-container shrink-0" />
+            <span>Résumé</span>
           </button>
 
-          {/* Theme Toggle Button */}
+          {/* Contact CTA (desktop) */}
+          <a
+            href="#contact"
+            onClick={(e) => {
+              e.preventDefault();
+              handleNavClick('contact');
+            }}
+            className="hidden md:inline-flex items-center px-3.5 py-1.5 rounded-lg bg-primary-container text-on-accent text-xs sm:text-sm font-semibold hover:opacity-90 transition-opacity whitespace-nowrap"
+          >
+            Contact Me
+          </a>
+
+          {/* Motion preference toggle */}
+          <button
+            type="button"
+            onClick={onToggleReducedMotion}
+            aria-label={reducedMotion ? 'Enable animations' : 'Reduce motion'}
+            aria-pressed={reducedMotion}
+            title={reducedMotion ? 'Animations paused (click to enable)' : 'Reduce motion'}
+            className="hidden sm:inline-flex p-2 rounded-lg border border-border-glass bg-surface-card text-text-muted hover:text-primary-container hover:border-primary-container transition-colors"
+          >
+            {reducedMotion ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
+          </button>
+
+          {/* Theme toggle */}
           <button
             type="button"
             onClick={onToggleTheme}
-            title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
             aria-label="Toggle theme"
-            className="p-1.5 rounded-DEFAULT border border-border-glass text-text-muted hover:text-primary-container hover:border-glow transition"
+            aria-pressed={theme === 'light'}
+            title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+            className="inline-flex p-2 rounded-lg border border-border-glass bg-surface-card text-text-muted hover:text-primary-container hover:border-primary-container transition-colors"
           >
-            {theme === 'dark' ? <Sun className="w-4 h-4 text-primary-container" /> : <Moon className="w-4 h-4" />}
+            {theme === 'dark' ? (
+              <Sun className="w-4 h-4 text-primary-container" />
+            ) : (
+              <Moon className="w-4 h-4 text-primary-container" />
+            )}
           </button>
 
-          {/* Mobile Menu Toggle Button */}
+          {/* Mobile menu button */}
           <button
             type="button"
-            onClick={() => setMobileMenuOpen((o) => !o)}
-            aria-label="Toggle mobile menu"
-            className="lg:hidden p-1.5 rounded-DEFAULT border border-border-glass text-text-muted hover:text-text-primary"
+            aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            aria-expanded={mobileMenuOpen}
+            aria-controls="mobile-navigation"
+            onClick={() => setMobileMenuOpen((open) => !open)}
+            className="lg:hidden inline-flex p-2 rounded-lg border border-border-glass bg-surface-card text-text-primary hover:border-primary-container transition-colors"
           >
-            {mobileMenuOpen ? <X className="w-5 h-5 text-primary-container" /> : <Menu className="w-5 h-5" />}
+            {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
           </button>
         </div>
       </div>
 
-      {/* Mobile Drawer Navigation */}
+      {/* Accessible mobile navigation drawer */}
       {mobileMenuOpen && (
-        <div className="lg:hidden border-t border-border-glass bg-surface-base/95 backdrop-blur-xl px-4 py-4 space-y-2">
+        <nav
+          id="mobile-navigation"
+          aria-label="Mobile navigation"
+          className="lg:hidden border-b border-border-glass bg-surface-card/98 backdrop-blur-xl px-4 py-4 shadow-card"
+        >
           <div className="grid grid-cols-2 gap-2">
-            {NAV_ITEMS.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => handleNavClick(item.id)}
-                className={`p-2.5 rounded-DEFAULT text-left font-label-code text-label-code border ${
-                  activeSection === item.id
-                    ? 'bg-primary-container/10 border-primary-container text-primary-container font-bold'
-                    : 'border-border-glass text-text-muted hover:text-text-primary'
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
+            {STATIC_NAV_ROUTES.map((item) => {
+              const isActive = !activeCaseStudySlug && activeSection === item.id;
+              return (
+                <a
+                  key={item.id}
+                  href={item.href}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    handleNavClick(item.id);
+                  }}
+                  aria-current={isActive ? 'location' : undefined}
+                  className={`px-3 py-2.5 rounded-lg text-sm font-medium border transition-colors ${
+                    isActive
+                      ? 'bg-primary-container/10 border-primary-container text-primary-container'
+                      : 'border-border-glass bg-surface-elevated/50 text-text-primary hover:border-primary-container/60'
+                  }`}
+                >
+                  {item.label}
+                </a>
+              );
+            })}
           </div>
-          <div className="pt-2 flex items-center justify-between gap-2">
+
+          <div className="mt-3 pt-3 border-t border-border-glass flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => {
                 setMobileMenuOpen(false);
                 onOpenResumeModal();
               }}
-              className="flex-1 py-2 px-3 rounded-DEFAULT border border-border-glass text-text-primary font-label-code text-label-code text-center"
+              className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-lg border border-border-glass bg-surface-elevated text-text-primary text-sm font-medium"
             >
-              Resume.sys
+              <FileText className="w-4 h-4 text-primary-container" />
+              <span>Résumé</span>
             </button>
+
+            <a
+              href="#contact"
+              onClick={(e) => {
+                e.preventDefault();
+                handleNavClick('contact');
+              }}
+              className="flex-1 inline-flex items-center justify-center py-2.5 px-3 rounded-lg bg-primary-container text-on-accent text-sm font-semibold"
+            >
+              Contact Me
+            </a>
+
             <button
               type="button"
               onClick={() => {
-                setMobileMenuOpen(false);
-                handleNavClick('contact');
+                onToggleReducedMotion();
               }}
-              className="flex-1 py-2 px-3 rounded-DEFAULT bg-primary-container text-surface-base font-label-code text-label-code font-bold text-center"
+              aria-pressed={reducedMotion}
+              className="w-full inline-flex items-center justify-center gap-2 py-2 px-3 rounded-lg border border-border-glass text-text-muted text-xs font-medium"
             >
-              Deploy Contact
+              {reducedMotion ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
+              <span>{reducedMotion ? 'Motion: Reduced (tap to enable)' : 'Motion: Normal (tap to reduce)'}</span>
             </button>
           </div>
-        </div>
+        </nav>
       )}
     </header>
   );

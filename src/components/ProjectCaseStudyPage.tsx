@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -7,17 +7,34 @@ import {
   CheckCircle2,
   ExternalLink,
 } from 'lucide-react';
-import { GithubIcon as Github } from './BrandIcons';
 import { PROJECTS_CATALOGUE } from '../data/portfolioData';
+import { buildProjectHref } from '../lib/routing';
 import { Project, ProjectSlug } from '../types/portfolio';
-import { InteractiveProjectLab } from './InteractiveProjectLab';
+import { GithubIcon as Github } from './BrandIcons';
 import { CaseStudyEngineering } from './CaseStudyEngineering';
+import { EvidenceBadge } from './EvidenceBadge';
+
+const InteractiveProjectLab = lazy(() =>
+  import('./InteractiveProjectLab').then((module) => ({
+    default: module.InteractiveProjectLab,
+  }))
+);
 
 interface ProjectCaseStudyPageProps {
   project: Project;
   onClose: () => void;
   onSelectProject: (slug: ProjectSlug) => void;
 }
+
+const TOC_ITEMS = [
+  { id: 'cs-summary', label: 'Summary' },
+  { id: 'cs-demo', label: 'Interactive Demo' },
+  { id: 'cs-problem', label: 'Problem & Solution' },
+  { id: 'cs-architecture', label: 'Architecture' },
+  { id: 'cs-decisions', label: 'Tech Decisions' },
+  { id: 'cs-challenges', label: 'Challenges & Outcomes' },
+  { id: 'cs-limitations', label: 'Limitations & Roadmap' },
+];
 
 export const ProjectCaseStudyPage: React.FC<ProjectCaseStudyPageProps> = ({
   project,
@@ -37,465 +54,547 @@ export const ProjectCaseStudyPage: React.FC<ProjectCaseStudyPageProps> = ({
   const { caseStudy } = project;
 
   return (
-    <div className="pt-20 pb-24 min-h-screen bg-[#060911]">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Top Breadcrumb Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 py-4 mb-6 border-b border-slate-800/80">
-          <div className="flex items-center gap-2 font-mono text-xs text-slate-400">
+    <div className="pb-20 min-h-screen bg-surface-base">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
+        {/* Breadcrumb & Prev/Next */}
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 mb-6 border-b border-border-glass">
+          <div className="flex items-center gap-2 text-xs text-text-muted min-w-0">
             <button
               type="button"
               onClick={onClose}
-              className="inline-flex items-center gap-1.5 text-cyan-300 hover:text-white transition"
+              className="inline-flex items-center gap-1.5 text-primary-container hover:underline shrink-0"
             >
-              <ArrowLeft className="w-4 h-4" />
-              <span>Portfolio Overview</span>
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Projects</span>
             </button>
             <span>/</span>
-            <span>PROJECTS</span>
-            <span>/</span>
-            <span className="text-white font-semibold">{project.shortTitle}</span>
+            <span className="text-text-primary font-medium truncate">{project.shortTitle}</span>
           </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => onSelectProject(prevProject.slug)}
-              className="px-2.5 py-1 rounded bg-slate-900 hover:bg-slate-800 border border-slate-800 font-mono text-xs text-slate-300"
+          <div className="flex items-center gap-2 text-xs">
+            <a
+              href={buildProjectHref(prevProject.slug)}
+              onClick={(e) => {
+                e.preventDefault();
+                onSelectProject(prevProject.slug);
+              }}
+              className="px-2.5 py-1.5 rounded-lg bg-surface-card border border-border-glass text-text-muted hover:text-text-primary hover:border-primary-container transition-colors truncate max-w-[140px] sm:max-w-none"
             >
               ← {prevProject.shortTitle}
-            </button>
-            <button
-              type="button"
-              onClick={() => onSelectProject(nextProject.slug)}
-              className="px-2.5 py-1 rounded bg-slate-900 hover:bg-slate-800 border border-slate-800 font-mono text-xs text-slate-300"
+            </a>
+            <a
+              href={buildProjectHref(nextProject.slug)}
+              onClick={(e) => {
+                e.preventDefault();
+                onSelectProject(nextProject.slug);
+              }}
+              className="px-2.5 py-1.5 rounded-lg bg-surface-card border border-border-glass text-text-muted hover:text-text-primary hover:border-primary-container transition-colors truncate max-w-[140px] sm:max-w-none"
             >
               {nextProject.shortTitle} →
-            </button>
-          </div>
-        </div>
-
-        {/* Hero Header */}
-        <header className="rounded-2xl bg-[#090e1c] border border-slate-800/90 p-6 sm:p-8 mb-8">
-          <div className="flex flex-wrap items-center gap-2 mb-3">
-            {project.featuredRank && (
-              <span className="px-2.5 py-1 rounded bg-indigo-500/20 border border-indigo-400/40 font-mono text-xs font-bold text-indigo-300">
-                CASE STUDY #{project.featuredRank}
-              </span>
-            )}
-            <span className="px-2.5 py-1 rounded bg-slate-900 border border-slate-700 font-mono text-xs text-cyan-300">
-              {project.primaryDomain}
-            </span>
-            <span className="px-2.5 py-1 rounded bg-emerald-500/10 border border-emerald-500/30 font-mono text-xs text-emerald-300">
-              {project.statusBadge}
-            </span>
-          </div>
-
-          <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold text-white tracking-tight">
-            {project.title}
-          </h1>
-          <p className="font-mono text-xs sm:text-sm text-indigo-300 mt-2">{project.subtitle}</p>
-          <p className="text-slate-300 text-base sm:text-lg mt-4 leading-relaxed max-w-4xl">
-            {project.tagline}
-          </p>
-
-          {/* Hero Metrics Strip */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mt-6 pt-6 border-t border-slate-800/80">
-            {project.heroMetrics.map((m) => (
-              <div
-                key={m.label}
-                className="p-3.5 rounded-xl bg-slate-900/90 border border-slate-800"
-              >
-                <div className="font-mono text-[11px] text-slate-400">{m.label}</div>
-                <div className="font-display text-xl font-bold text-white mt-1">{m.value}</div>
-                <div className="text-xs text-slate-400 mt-1">{m.detail}</div>
-                <span
-                  className={`inline-block mt-2 px-1.5 py-0.5 rounded border font-mono text-[10px] ${
-                    m.verified
-                      ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30'
-                      : 'bg-amber-500/10 text-amber-300 border-amber-500/30'
-                  }`}
-                >
-                  {m.verified ? 'Measured' : 'Target / estimate'}
-                </span>
-              </div>
-            ))}
-          </div>
-
-          {/* Primary Action Bar (08. Links) */}
-          <div className="mt-6 pt-5 border-t border-slate-800/80 flex flex-wrap items-center gap-3">
-            {project.links.liveDemo && (
-              <a
-                href={project.links.liveDemo}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-mono text-xs font-semibold transition shadow"
-              >
-                <span>Open Live Demo</span>
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
-            )}
-            {project.links.secondaryDemo && (
-              <a
-                href={project.links.secondaryDemo}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-cyan-500/40 text-cyan-300 font-mono text-xs transition"
-              >
-                <span>{project.links.secondaryDemoLabel || 'Alternate Link'}</span>
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
-            )}
-            {project.links.paperUrl && (
-              <a
-                href={project.links.paperUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-mono text-xs font-semibold transition"
-              >
-                <BookOpen className="w-3.5 h-3.5" />
-                <span>View Paper (IJCRT)</span>
-              </a>
-            )}
-            {project.links.paperPdfUrl && (
-              <a
-                href={project.links.paperPdfUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-violet-500/40 text-violet-300 font-mono text-xs transition"
-              >
-                <span>Download Paper PDF</span>
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
-            )}
-            <a
-              href={project.links.github}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-mono text-xs transition"
-            >
-              <Github className="w-4 h-4" />
-              <span>View GitHub Repository</span>
             </a>
           </div>
-        </header>
-
-        {/* Interactive Demonstration Lab */}
-        <div className="mb-10">
-          <div className="font-mono text-xs uppercase tracking-widest text-cyan-400 mb-3">
-            INTERACTIVE TECHNICAL DEMONSTRATION
-          </div>
-          <InteractiveProjectLab
-            demoType={project.interactiveDemoType}
-            project={project}
-          />
         </div>
 
-        {/* 8-Section Structured Engineering Case Study */}
-        <div className="space-y-8">
-          {/* 01. Problem & 02. Solution */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <section className="rounded-2xl bg-[#090e1c] border border-slate-800/90 p-6">
-              <div className="font-mono text-xs uppercase tracking-widest text-amber-400 mb-2">
-                01 / THE PROBLEM
-              </div>
-              <h2 className="font-display text-xl font-bold text-white mb-3">
-                {caseStudy.problem.headline}
-              </h2>
-              <p className="text-sm text-slate-300 leading-relaxed mb-4">
-                {caseStudy.problem.context}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          {/* Sticky Desktop TOC */}
+          <aside className="hidden lg:block lg:col-span-3 sticky top-24">
+            <nav aria-label="Case study contents" className="card-surface rounded-2xl p-5">
+              <p className="text-xs font-semibold uppercase tracking-wider text-text-muted mb-3">
+                On This Page
               </p>
-              <div className="space-y-2">
-                <div className="font-mono text-xs uppercase text-slate-400">Core Constraints:</div>
-                {caseStudy.problem.painPoints.map((pt) => (
+              <ul className="space-y-1.5 text-xs">
+                {TOC_ITEMS.map((item) => (
+                  <li key={item.id}>
+                    <a
+                      href={`#${item.id}`}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        document.getElementById(item.id)?.scrollIntoView({ behavior: 'smooth' });
+                      }}
+                      className="block py-1 px-2 rounded-md text-text-muted hover:text-primary-container hover:bg-surface-elevated transition-colors"
+                    >
+                      {item.label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          </aside>
+
+          {/* Main Case Study Content */}
+          <div className="lg:col-span-9 space-y-8 min-w-0">
+            {/* Mobile Compact TOC */}
+            <nav
+              aria-label="Case study sections"
+              className="lg:hidden flex gap-2 overflow-x-auto pb-2"
+            >
+              {TOC_ITEMS.map((item) => (
+                <a
+                  key={item.id}
+                  href={`#${item.id}`}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    document.getElementById(item.id)?.scrollIntoView({ behavior: 'smooth' });
+                  }}
+                  className="px-3 py-1.5 rounded-full bg-surface-card border border-border-glass text-xs text-text-muted whitespace-nowrap hover:text-primary-container"
+                >
+                  {item.label}
+                </a>
+              ))}
+            </nav>
+
+            {/* Executive Summary */}
+            <header id="cs-summary" className="card-surface rounded-2xl p-6 sm:p-8 scroll-mt-24">
+              <div className="flex flex-wrap items-center gap-2 mb-3">
+                {project.featuredRank && (
+                  <span className="px-2.5 py-0.5 rounded-md bg-accent-secondary/15 border border-accent-secondary/35 text-xs font-mono font-semibold text-accent-secondary">
+                    Flagship #{project.featuredRank}
+                  </span>
+                )}
+                <span className="px-2.5 py-0.5 rounded-md bg-primary-container/10 border border-primary-container/30 text-xs font-medium text-primary-container">
+                  {project.primaryDomain}
+                </span>
+                <span className="px-2.5 py-0.5 rounded-md bg-surface-elevated border border-border-glass text-xs text-text-muted">
+                  {project.statusBadge}
+                </span>
+              </div>
+
+              <h1 className="font-display text-3xl sm:text-4xl font-bold text-text-primary tracking-tight">
+                {project.title}
+              </h1>
+              <p className="text-xs sm:text-sm font-mono text-accent-secondary mt-2">
+                {project.subtitle}
+              </p>
+              <p className="text-sm sm:text-base text-text-muted mt-4 leading-relaxed">
+                {project.tagline}
+              </p>
+
+              {(caseStudy.personalContribution || project.personalContribution) && (
+                <div className="mt-4 p-4 rounded-xl bg-surface-elevated border border-border-glass text-xs leading-relaxed">
+                  <strong className="text-text-primary">My contribution: </strong>
+                  <span className="text-text-muted">
+                    {caseStudy.personalContribution || project.personalContribution}
+                  </span>
+                </div>
+              )}
+
+              {/* Metrics Strip */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 mt-6 pt-6 border-t border-border-glass">
+                {project.heroMetrics.map((m) => (
                   <div
-                    key={pt}
-                    className="flex items-start gap-2 text-xs text-slate-300 p-2 rounded-lg bg-slate-900/80 border border-slate-800"
+                    key={m.label}
+                    className="p-3.5 rounded-xl bg-surface-elevated border border-border-glass"
                   >
-                    <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
-                    <span>{pt}</span>
+                    <div className="text-[11px] text-text-muted">{m.label}</div>
+                    <div className="font-display text-lg font-bold text-text-primary mt-0.5">
+                      {m.value}
+                    </div>
+                    <div className="text-[11px] text-text-muted mt-1 leading-snug">{m.detail}</div>
+                    <div className="mt-2">
+                      <EvidenceBadge status={m.evidenceStatus} />
+                    </div>
                   </div>
                 ))}
               </div>
-            </section>
 
-            <section className="rounded-2xl bg-[#090e1c] border border-slate-800/90 p-6">
-              <div className="font-mono text-xs uppercase tracking-widest text-cyan-400 mb-2">
-                02 / THE SOLUTION
-              </div>
-              <h2 className="font-display text-xl font-bold text-white mb-3">
-                {caseStudy.solution.headline}
-              </h2>
-              <p className="text-sm text-slate-300 leading-relaxed mb-4">
-                {caseStudy.solution.summary}
-              </p>
-              <div className="space-y-2">
-                <div className="font-mono text-xs uppercase text-slate-400">Implemented Deliverables:</div>
-                {caseStudy.solution.keyCapabilities.map((feat) => (
-                  <div
-                    key={feat}
-                    className="flex items-start gap-2 text-xs text-slate-300 p-2 rounded-lg bg-slate-900/80 border border-slate-800"
+              {/* Action links */}
+              <div className="mt-6 pt-5 border-t border-border-glass flex flex-wrap items-center gap-2.5">
+                {project.links.liveDemo && (
+                  <a
+                    href={project.links.liveDemo}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-primary-container text-on-accent text-xs font-semibold hover:opacity-90 transition-opacity"
                   >
-                    <CheckCircle2 className="w-3.5 h-3.5 text-cyan-400 shrink-0 mt-0.5" />
-                    <span>{feat}</span>
-                  </div>
-                ))}
+                    <span>Open Live Demo</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                )}
+                {project.links.secondaryDemo && (
+                  <a
+                    href={project.links.secondaryDemo}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-lg bg-surface-elevated border border-border-glass text-text-primary hover:border-primary-container text-xs font-medium transition-colors"
+                  >
+                    <span>{project.links.secondaryDemoLabel || 'Additional Link'}</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                )}
+                {project.links.paperUrl && (
+                  <a
+                    href={project.links.paperUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-lg bg-accent-secondary text-on-accent text-xs font-semibold"
+                  >
+                    <BookOpen className="w-3.5 h-3.5" />
+                    <span>View Published Paper</span>
+                  </a>
+                )}
+                {project.links.paperPdfUrl && (
+                  <a
+                    href={project.links.paperPdfUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-lg bg-surface-elevated border border-border-glass text-text-primary hover:border-primary-container text-xs font-medium"
+                  >
+                    <span>Download Paper PDF</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                )}
+                {project.links.github && (
+                  <a
+                    href={project.links.github}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-lg bg-surface-elevated border border-border-glass text-text-primary hover:border-primary-container text-xs font-medium"
+                  >
+                    <Github className="w-4 h-4" />
+                    <span>{project.links.githubLabel || 'View GitHub Repository'}</span>
+                  </a>
+                )}
               </div>
-            </section>
-          </div>
+            </header>
 
-          {/* 03. Architecture & Data Flow */}
-          <section className="rounded-2xl bg-[#090e1c] border border-slate-800/90 p-6 sm:p-8">
-            <div className="font-mono text-xs uppercase tracking-widest text-indigo-400 mb-2">
-              03 / SYSTEM ARCHITECTURE &amp; DATA FLOW
+            {/* Interactive Lab */}
+            <section id="cs-demo" className="scroll-mt-24">
+              <p className="text-xs font-semibold uppercase tracking-wider text-primary-container mb-3">
+                Interactive Demonstration
+              </p>
+              <Suspense
+                fallback={
+                  <div
+                    role="status"
+                    className="card-surface rounded-2xl p-6 text-center text-xs text-text-muted"
+                  >
+                    Loading interactive demonstration...
+                  </div>
+                }
+              >
+                <InteractiveProjectLab
+                  key={project.slug}
+                  demoType={project.interactiveDemoType}
+                  project={project}
+                />
+              </Suspense>
+            </section>
+
+            {/* Problem & Solution */}
+            <div id="cs-problem" className="grid grid-cols-1 md:grid-cols-2 gap-6 scroll-mt-24">
+              <section className="card-surface rounded-2xl p-6">
+                <p className="text-xs font-semibold uppercase tracking-wider text-accent-warning mb-1">
+                  Problem &amp; Context
+                </p>
+                <h2 className="font-display text-xl font-bold text-text-primary mb-2.5">
+                  {caseStudy.problem.headline}
+                </h2>
+                <p className="text-sm text-text-muted leading-relaxed mb-4">
+                  {caseStudy.problem.context}
+                </p>
+                <ul className="space-y-2">
+                  {caseStudy.problem.painPoints.map((pt) => (
+                    <li
+                      key={pt}
+                      className="flex items-start gap-2 text-xs text-text-primary p-3 rounded-xl bg-surface-elevated border border-border-glass"
+                    >
+                      <AlertTriangle className="w-3.5 h-3.5 text-accent-warning shrink-0 mt-0.5" />
+                      <span>{pt}</span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+
+              <section className="card-surface rounded-2xl p-6">
+                <p className="text-xs font-semibold uppercase tracking-wider text-primary-container mb-1">
+                  Objective &amp; Solution
+                </p>
+                <h2 className="font-display text-xl font-bold text-text-primary mb-2.5">
+                  {caseStudy.solution.headline}
+                </h2>
+                <p className="text-sm text-text-muted leading-relaxed mb-4">
+                  {caseStudy.solution.summary}
+                </p>
+                <ul className="space-y-2">
+                  {caseStudy.solution.keyCapabilities.map((feat) => (
+                    <li
+                      key={feat}
+                      className="flex items-start gap-2 text-xs text-text-primary p-3 rounded-xl bg-surface-elevated border border-border-glass"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5 text-primary-container shrink-0 mt-0.5" />
+                      <span>{feat}</span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-              <h2 className="font-display text-2xl font-bold text-white">
+
+            {/* Architecture & Data Pipeline */}
+            <section
+              id="cs-architecture"
+              className="card-surface rounded-2xl p-6 sm:p-8 scroll-mt-24"
+            >
+              <p className="text-xs font-semibold uppercase tracking-wider text-accent-secondary mb-1">
+                System Architecture &amp; Data Pipeline
+              </p>
+              <h2 className="font-display text-2xl font-bold text-text-primary mb-2">
                 {caseStudy.architecture.patternName}
               </h2>
-              <span className="font-mono text-xs text-cyan-300 bg-slate-900 px-3 py-1 rounded-lg border border-slate-800">
-                Data Pipeline Verification
-              </span>
-            </div>
-            <p className="text-sm text-slate-300 leading-relaxed mb-6">
-              {caseStudy.architecture.summary}
-            </p>
+              <p className="text-sm text-text-muted leading-relaxed mb-6">
+                {caseStudy.architecture.summary}
+              </p>
 
-            {/* Architecture Node Map */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
-              {caseStudy.architecture.nodes.map((node) => (
-                <div
-                  key={node.id}
-                  className="p-3.5 rounded-xl bg-slate-900/90 border border-slate-800"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono text-xs font-semibold text-white">{node.label}</span>
-                    <span className="font-mono text-[10px] text-cyan-400 uppercase">
-                      {node.layer}
-                    </span>
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 mb-6">
+                {caseStudy.architecture.nodes.map((node) => (
+                  <div
+                    key={node.id}
+                    className="p-3.5 rounded-xl bg-surface-elevated border border-border-glass"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-xs font-semibold text-text-primary">
+                        {node.label}
+                      </span>
+                      <span className="text-[10px] font-mono uppercase text-primary-container">
+                        {node.layer}
+                      </span>
+                    </div>
+                    {node.portOrTech && (
+                      <div className="font-mono text-[11px] text-accent-secondary mt-1">
+                        {node.portOrTech}
+                      </div>
+                    )}
+                    <p className="text-[11px] text-text-muted mt-1">{node.sublabel}</p>
                   </div>
-                  {node.portOrTech && (
-                    <div className="font-mono text-[11px] text-indigo-300 mt-1">{node.portOrTech}</div>
-                  )}
-                  <p className="text-[11px] text-slate-400 mt-1">{node.sublabel}</p>
-                </div>
-              ))}
-            </div>
-
-            {/* Step-by-Step Flow Pipeline */}
-            <div className="space-y-2">
-              <div className="font-mono text-xs uppercase text-slate-400 mb-1">
-                Data Flow Execution Pipeline:
+                ))}
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {caseStudy.architecture.flows.map((step) => (
                   <div
                     key={step.step}
-                    className="p-3 rounded-xl bg-slate-900/60 border border-slate-800 flex items-start gap-2.5"
+                    className="p-3.5 rounded-xl bg-surface-elevated/60 border border-border-glass flex items-start gap-3"
                   >
-                    <span className="font-mono text-xs font-bold text-cyan-400 shrink-0 w-6 h-6 rounded-full bg-cyan-950/60 border border-cyan-800 flex items-center justify-center">
+                    <span className="font-mono text-xs font-bold text-primary-container shrink-0 w-6 h-6 rounded-full bg-primary-container/10 border border-primary-container/30 flex items-center justify-center">
                       {step.step}
                     </span>
-                    <div>
-                      <div className="font-mono text-xs font-semibold text-white">
+                    <div className="min-w-0">
+                      <div className="font-mono text-xs font-semibold text-text-primary">
                         {step.from} → {step.to}
                       </div>
-                      <div className="text-[11px] text-indigo-300 font-mono mt-0.5">
+                      <div className="font-mono text-[11px] text-accent-secondary mt-0.5">
                         {step.protocol}
                       </div>
-                      <div className="text-[11px] text-slate-400 mt-0.5">{step.description}</div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </section>
-
-          {/* 04. Technology Decisions Table */}
-          <section className="rounded-2xl bg-[#090e1c] border border-slate-800/90 p-6 sm:p-8">
-            <div className="font-mono text-xs uppercase tracking-widest text-cyan-400 mb-2">
-              04 / TECHNOLOGY EVALUATION &amp; DECISION MATRIX
-            </div>
-            <h2 className="font-display text-2xl font-bold text-white mb-4">
-              Why These Specific Tools &amp; Libraries
-            </h2>
-
-            <div className="overflow-x-auto rounded-xl border border-slate-800">
-              <table className="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr className="bg-slate-900/95 border-b border-slate-800 font-mono text-slate-400">
-                    <th className="p-3.5">Technology</th>
-                    <th className="p-3.5">Category</th>
-                    <th className="p-3.5">Decision Rationale &amp; Trade-off</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800/80 bg-[#070b14]">
-                  {caseStudy.technologyDecisions.map((td) => (
-                    <tr key={td.technology} className="text-slate-300">
-                      <td className="p-3.5 font-mono font-semibold text-white">{td.technology}</td>
-                      <td className="p-3.5 font-mono text-emerald-300">{td.category}</td>
-                      <td className="p-3.5 text-slate-300">{td.rationale}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-
-          {/* 05. Engineering Challenges & 06. Measured Results */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <section className="lg:col-span-7 rounded-2xl bg-[#090e1c] border border-slate-800/90 p-6">
-              <div className="font-mono text-xs uppercase tracking-widest text-amber-400 mb-2">
-                05 / ENGINEERING CHALLENGES &amp; HARD BUGS
-              </div>
-              <h2 className="font-display text-xl font-bold text-white mb-4">
-                What Broke &amp; How It Was Resolved
-              </h2>
-              <div className="space-y-4">
-                {caseStudy.engineeringChallenges.map((ch) => (
-                  <div
-                    key={ch.title}
-                    className="p-4 rounded-xl bg-slate-900/90 border border-slate-800 space-y-2"
-                  >
-                    <h3 className="font-display text-base font-bold text-white">{ch.title}</h3>
-                    <div className="text-xs text-slate-400">
-                      <strong className="text-amber-300 font-mono">Constraint: </strong>
-                      {ch.symptomOrConstraint}
-                    </div>
-                    <div className="text-xs text-slate-300">
-                      <strong className="text-cyan-300 font-mono">Engineering Fix: </strong>
-                      {ch.engineeringSolution}
-                    </div>
-                    <div className="text-xs text-emerald-300 font-mono">
-                      ✓ Outcome: {ch.outcome}
+                      <p className="text-[11px] text-text-muted mt-1">{step.description}</p>
                     </div>
                   </div>
                 ))}
               </div>
             </section>
 
-            <section className="lg:col-span-5 rounded-2xl bg-[#090e1c] border border-slate-800/90 p-6 flex flex-col justify-between">
-              <div>
-                <div className="font-mono text-xs uppercase tracking-widest text-emerald-400 mb-2">
-                  06 / MEASURED RESULTS &amp; OUTCOMES
-                </div>
-                <h2 className="font-display text-xl font-bold text-white mb-3">
-                  Results
-                </h2>
-                <p className="text-sm text-slate-300 leading-relaxed mb-4">
-                  {caseStudy.results.summary}
+            {/* Technical Decisions */}
+            <section
+              id="cs-decisions"
+              className="card-surface rounded-2xl p-6 sm:p-8 scroll-mt-24"
+            >
+              <p className="text-xs font-semibold uppercase tracking-wider text-primary-container mb-1">
+                Technical Decisions
+              </p>
+              <h2 className="font-display text-2xl font-bold text-text-primary mb-4">
+                Key Stack &amp; Design Choices
+              </h2>
+              <div className="overflow-x-auto rounded-xl border border-border-glass">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="bg-surface-elevated border-b border-border-glass text-text-muted">
+                      <th className="p-3.5 font-semibold">Technology</th>
+                      <th className="p-3.5 font-semibold">Category</th>
+                      <th className="p-3.5 font-semibold">Rationale</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border-glass bg-surface-card">
+                    {caseStudy.technologyDecisions.map((td) => (
+                      <tr key={td.technology}>
+                        <td className="p-3.5 font-mono font-semibold text-text-primary">
+                          {td.technology}
+                        </td>
+                        <td className="p-3.5 text-accent-success font-medium">{td.category}</td>
+                        <td className="p-3.5 text-text-muted leading-relaxed">{td.rationale}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            {/* Challenges, Testing & Outcomes */}
+            <div id="cs-challenges" className="grid grid-cols-1 xl:grid-cols-12 gap-6 scroll-mt-24">
+              <section className="xl:col-span-7 card-surface rounded-2xl p-6">
+                <p className="text-xs font-semibold uppercase tracking-wider text-accent-warning mb-1">
+                  Engineering Challenges
                 </p>
+                <h2 className="font-display text-xl font-bold text-text-primary mb-4">
+                  Problems Faced &amp; Solutions
+                </h2>
+                <div className="space-y-3">
+                  {caseStudy.engineeringChallenges.map((ch) => (
+                    <div
+                      key={ch.title}
+                      className="p-4 rounded-xl bg-surface-elevated border border-border-glass space-y-1.5 text-xs"
+                    >
+                      <h3 className="font-display text-sm font-bold text-text-primary">
+                        {ch.title}
+                      </h3>
+                      <p className="text-text-muted">
+                        <strong className="text-accent-warning">Constraint: </strong>
+                        {ch.symptomOrConstraint}
+                      </p>
+                      <p className="text-text-muted">
+                        <strong className="text-primary-container">Solution: </strong>
+                        {ch.engineeringSolution}
+                      </p>
+                      <p className="text-accent-success font-medium">Outcome: {ch.outcome}</p>
+                    </div>
+                  ))}
+                </div>
+              </section>
+
+              <section className="xl:col-span-5 card-surface rounded-2xl p-6 space-y-4">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-accent-success mb-1">
+                    Outcomes &amp; Evidence
+                  </p>
+                  <h2 className="font-display text-xl font-bold text-text-primary mb-2">
+                    Results
+                  </h2>
+                  <p className="text-xs text-text-muted leading-relaxed">
+                    {caseStudy.results.summary}
+                  </p>
+                </div>
+
                 <div className="space-y-2.5">
                   {caseStudy.results.metrics.map((m) => (
                     <div
                       key={m.label}
-                      className="p-3 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-between"
+                      className="p-3.5 rounded-xl bg-surface-elevated border border-border-glass"
                     >
-                      <div>
-                        <div className="font-mono text-xs text-white font-semibold">{m.label}</div>
-                        <div className="text-[11px] text-slate-400">{m.detail}</div>
-                        <span
-                          className={`inline-block mt-1 px-1.5 py-0.5 rounded border font-mono text-[10px] ${
-                            m.verified
-                              ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30'
-                              : 'bg-amber-500/10 text-amber-300 border-amber-500/30'
-                          }`}
-                        >
-                          {m.verified ? 'Measured' : 'Target / estimate'}
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="text-xs font-semibold text-text-primary">{m.label}</span>
+                        <span className="font-mono text-xs font-bold text-accent-success shrink-0">
+                          {m.value}
                         </span>
                       </div>
-                      <span className="font-mono text-sm font-bold text-emerald-400">
-                        {m.value}
-                      </span>
+                      <p className="text-[11px] text-text-muted mt-1">{m.detail}</p>
+                      <div className="mt-2">
+                        <EvidenceBadge status={m.evidenceStatus} />
+                      </div>
                     </div>
                   ))}
+                </div>
+
+                {caseStudy.testingAndValidation && caseStudy.testingAndValidation.length > 0 && (
+                  <div className="pt-3 border-t border-border-glass">
+                    <h3 className="text-xs font-semibold uppercase tracking-wider text-text-muted mb-2">
+                      Testing &amp; Validation
+                    </h3>
+                    <ul className="list-disc list-inside text-xs text-text-muted space-y-1">
+                      {caseStudy.testingAndValidation.map((item) => (
+                        <li key={item}>{item}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </section>
+            </div>
+
+            {/* Optional system design & DSA details when relevant */}
+            <CaseStudyEngineering caseStudy={caseStudy} />
+
+            {/* Limitations & Roadmap */}
+            <section
+              id="cs-limitations"
+              className="card-surface rounded-2xl p-6 sm:p-8 scroll-mt-24"
+            >
+              <p className="text-xs font-semibold uppercase tracking-wider text-accent-secondary mb-1">
+                Transparency
+              </p>
+              <h2 className="font-display text-2xl font-bold text-text-primary mb-4">
+                Limitations &amp; Future Roadmap
+              </h2>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-text-muted mb-2.5">
+                    Known Limitations
+                  </h3>
+                  <ul className="space-y-2">
+                    {caseStudy.limitationsAndNextSteps.limitations.map((lim) => (
+                      <li
+                        key={lim}
+                        className="p-3 rounded-xl bg-surface-elevated border border-border-glass text-xs text-text-muted leading-relaxed"
+                      >
+                        {lim}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div>
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-text-muted mb-2.5">
+                    Roadmap Status
+                  </h3>
+                  <div className="space-y-2.5">
+                    {caseStudy.limitationsAndNextSteps.roadmap.map((item) => (
+                      <div
+                        key={item.feature}
+                        className="p-3 rounded-xl bg-surface-elevated border border-border-glass"
+                      >
+                        <div className="flex items-center justify-between gap-2 mb-1">
+                          <span className="text-xs font-semibold text-text-primary">
+                            {item.feature}
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-medium shrink-0 border ${
+                              item.status === 'Implemented'
+                                ? 'bg-accent-success/10 text-accent-success border-accent-success/35'
+                                : 'bg-accent-warning/10 text-accent-warning border-accent-warning/35'
+                            }`}
+                          >
+                            {item.status}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-text-muted">{item.notes}</p>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </div>
             </section>
+
+            {/* Footer Prev/Next */}
+            <div className="pt-6 border-t border-border-glass flex flex-wrap items-center justify-between gap-4">
+              <button
+                type="button"
+                onClick={onClose}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-surface-card border border-border-glass text-text-primary text-xs font-medium hover:border-primary-container transition-colors"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                <span>Back to All Projects</span>
+              </button>
+
+              <a
+                href={buildProjectHref(nextProject.slug)}
+                onClick={(e) => {
+                  e.preventDefault();
+                  onSelectProject(nextProject.slug);
+                }}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-primary-container text-on-accent text-xs font-semibold hover:opacity-90 transition-opacity"
+              >
+                <span>Next: {nextProject.shortTitle}</span>
+                <ArrowRight className="w-4 h-4" />
+              </a>
+            </div>
           </div>
-
-          {/* System Design, Microservices Architecture, and Algorithmic Rigor */}
-          <CaseStudyEngineering caseStudy={caseStudy} />
-
-          {/* 07. Honest Limitations & Next Steps */}
-          <section className="rounded-2xl bg-[#090e1c] border border-slate-800/90 p-6 sm:p-8">
-            <div className="font-mono text-xs uppercase tracking-widest text-violet-400 mb-2">
-              07 / LIMITATIONS &amp; NEXT STEPS (ENGINEERING TRANSPARENCY)
-            </div>
-            <h2 className="font-display text-2xl font-bold text-white mb-4">
-              Current Boundaries &amp; Planned Roadmap
-            </h2>
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <div>
-                <h3 className="font-mono text-xs uppercase text-slate-400 mb-2.5">
-                  Known Engineering Limitations
-                </h3>
-                <ul className="space-y-2">
-                  {caseStudy.limitationsAndNextSteps.limitations.map((lim) => (
-                    <li
-                      key={lim}
-                      className="p-3 rounded-xl bg-slate-900/80 border border-slate-800 text-xs text-slate-300"
-                    >
-                      {lim}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              <div>
-                <h3 className="font-mono text-xs uppercase text-slate-400 mb-2.5">
-                  Implementation Status &amp; Next Steps
-                </h3>
-                <div className="space-y-2.5">
-                  {caseStudy.limitationsAndNextSteps.roadmap.map((item) => (
-                    <div
-                      key={item.feature}
-                      className="p-3 rounded-xl bg-slate-900/80 border border-slate-800"
-                    >
-                      <div className="flex items-center justify-between gap-2 mb-1">
-                        <span className="font-mono text-xs font-semibold text-white">
-                          {item.feature}
-                        </span>
-                        <span
-                          className={`px-2 py-0.5 rounded font-mono text-[10px] ${
-                            item.status === 'Implemented'
-                              ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                              : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
-                          }`}
-                        >
-                          {item.status}
-                        </span>
-                      </div>
-                      <p className="text-xs text-slate-400">{item.notes}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </section>
-        </div>
-
-        {/* Bottom Case Study Footer Navigation */}
-        <div className="mt-10 pt-6 border-t border-slate-800 flex flex-wrap items-center justify-between gap-4">
-          <button
-            type="button"
-            onClick={onClose}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-mono text-xs"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            <span>Back to All Projects</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onSelectProject(nextProject.slug)}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-mono text-xs font-semibold"
-          >
-            <span>Next Case Study: {nextProject.shortTitle}</span>
-            <ArrowRight className="w-4 h-4" />
-          </button>
         </div>
       </div>
     </div>
   );
 };
-

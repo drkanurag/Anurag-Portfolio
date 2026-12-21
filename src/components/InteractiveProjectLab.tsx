@@ -1,133 +1,67 @@
-import React, { useState } from 'react';
-import { Sliders, Shield, Database, Radar, Zap } from 'lucide-react';
+import React, { useMemo, useRef, useState } from 'react';
+import { Bell, Database, Info, Radar, Shield, Sliders, Zap } from 'lucide-react';
+import { LRUCache } from '../lib/lruCache';
 import { InteractiveDemoType, Project } from '../types/portfolio';
 
 interface InteractiveProjectLabProps {
   demoType: InteractiveDemoType;
   project: Project;
-  compact?: boolean;
 }
+
+const DisclosureBanner: React.FC<{ text?: string }> = ({ text }) => (
+  <div
+    role="note"
+    className="mb-4 flex items-start gap-2 rounded-lg border border-border-glass bg-surface-elevated p-3 text-xs text-text-muted"
+  >
+    <Info className="w-4 h-4 text-primary-container shrink-0 mt-0.5" />
+    <span>
+      {text ||
+        'Interactive demonstration using sample data. Results are illustrative and are not live production measurements.'}
+    </span>
+  </div>
+);
+
+const DRISHYA_SAMPLE_ALARMS = [
+  { tag: 'TI-204A', console: 'CDU-North', asset: 'Heat Exchanger E-204', activations: 18, state: 'Grouped (Sample)', severity: 'High' },
+  { tag: 'PI-118B', console: 'Utilities-West', asset: 'Feed Pump P-118', activations: 9, state: 'Grouped (Sample)', severity: 'Medium' },
+  { tag: 'LI-305', console: 'CDU-North', asset: 'Separator Vessel V-305', activations: 5, state: 'Acknowledged In-App', severity: 'Low' },
+  { tag: 'TI-204B', console: 'CDU-North', asset: 'Heat Exchanger E-204', activations: 11, state: 'Grouped (Sample)', severity: 'High' },
+];
 
 const ROADVISION_SCENARIOS = [
   {
     id: 'nh48-alligator',
-    name: 'NH-48 Arterial · Alligator & Pothole Distress',
+    name: 'NH-48 Arterial · Alligator & Pothole',
     inferenceMs: 47.4,
     pciScore: 48,
     pciRating: 'Poor',
-    cdvValue: 52.0,
-    qCount: 3,
     detections: [
-      {
-        id: 'det-1',
-        code: 'D40',
-        label: 'Pothole (Deep Bowl)',
-        confidence: 0.94,
-        severity: 'High' as const,
-        deduct: 34.5,
-        blackHatRatio: '28.4%',
-        box: { x: 18, y: 52, w: 28, h: 26 },
-        color: '#ef4444',
-      },
-      {
-        id: 'det-2',
-        code: 'D20',
-        label: 'Alligator Crack Mesh',
-        confidence: 0.91,
-        severity: 'Medium' as const,
-        deduct: 22.8,
-        blackHatRatio: '19.2%',
-        box: { x: 52, y: 48, w: 34, h: 32 },
-        color: '#f59e0b',
-      },
-      {
-        id: 'det-3',
-        code: 'D00',
-        label: 'Longitudinal Wheelpath Crack',
-        confidence: 0.86,
-        severity: 'Low' as const,
-        deduct: 8.4,
-        blackHatRatio: '9.1%',
-        box: { x: 10, y: 38, w: 24, h: 12 },
-        color: '#22d3ee',
-      },
+      { id: 'det-1', code: 'D40', label: 'Pothole', confidence: 0.94, severity: 'High', box: { x: 18, y: 52, w: 28, h: 26 }, color: '#ef4444' },
+      { id: 'det-2', code: 'D20', label: 'Alligator Crack', confidence: 0.91, severity: 'Medium', box: { x: 52, y: 48, w: 34, h: 32 }, color: '#f59e0b' },
+      { id: 'det-3', code: 'D00', label: 'Longitudinal Crack', confidence: 0.86, severity: 'Low', box: { x: 10, y: 38, w: 24, h: 12 }, color: '#06b6d4' },
     ],
   },
   {
     id: 'monsoon-pothole',
-    name: 'Urban Monsoon Corridor · Severe Pothole Cluster',
+    name: 'Monsoon Corridor · Pothole Cluster',
     inferenceMs: 51.2,
     pciScore: 31,
     pciRating: 'Critical',
-    cdvValue: 69.0,
-    qCount: 3,
     detections: [
-      {
-        id: 'det-m1',
-        code: 'D40',
-        label: 'Primary Delaminated Pothole',
-        confidence: 0.96,
-        severity: 'High' as const,
-        deduct: 46.2,
-        blackHatRatio: '34.8%',
-        box: { x: 24, y: 46, w: 36, h: 34 },
-        color: '#ef4444',
-      },
-      {
-        id: 'det-m2',
-        code: 'D40',
-        label: 'Secondary Edge Pothole',
-        confidence: 0.89,
-        severity: 'High' as const,
-        deduct: 31.0,
-        blackHatRatio: '25.6%',
-        box: { x: 64, y: 54, w: 24, h: 24 },
-        color: '#ef4444',
-      },
-      {
-        id: 'det-m3',
-        code: 'D10',
-        label: 'Transverse Joint Fracture',
-        confidence: 0.84,
-        severity: 'Medium' as const,
-        deduct: 14.5,
-        blackHatRatio: '14.3%',
-        box: { x: 12, y: 36, w: 68, h: 9 },
-        color: '#f59e0b',
-      },
+      { id: 'det-m1', code: 'D40', label: 'Primary Pothole', confidence: 0.96, severity: 'High', box: { x: 24, y: 46, w: 36, h: 34 }, color: '#ef4444' },
+      { id: 'det-m2', code: 'D40', label: 'Secondary Pothole', confidence: 0.89, severity: 'High', box: { x: 64, y: 54, w: 24, h: 24 }, color: '#ef4444' },
+      { id: 'det-m3', code: 'D10', label: 'Transverse Crack', confidence: 0.84, severity: 'Medium', box: { x: 12, y: 36, w: 68, h: 9 }, color: '#f59e0b' },
     ],
   },
   {
     id: 'expressway-fissure',
-    name: 'Expressway Sector 14 · Early Surface Fissures',
+    name: 'Expressway · Hairline Fissures',
     inferenceMs: 44.8,
     pciScore: 78,
     pciRating: 'Good',
-    cdvValue: 22.0,
-    qCount: 2,
     detections: [
-      {
-        id: 'det-e1',
-        code: 'D00',
-        label: 'Longitudinal Hairline Crack',
-        confidence: 0.92,
-        severity: 'Low' as const,
-        deduct: 12.5,
-        blackHatRatio: '8.7%',
-        box: { x: 22, y: 44, w: 18, h: 36 },
-        color: '#22d3ee',
-      },
-      {
-        id: 'det-e2',
-        code: 'D10',
-        label: 'Transverse Thermal Crack',
-        confidence: 0.88,
-        severity: 'Low' as const,
-        deduct: 11.2,
-        blackHatRatio: '7.9%',
-        box: { x: 46, y: 52, w: 38, h: 10 },
-        color: '#22d3ee',
-      },
+      { id: 'det-e1', code: 'D00', label: 'Longitudinal Crack', confidence: 0.92, severity: 'Low', box: { x: 22, y: 44, w: 18, h: 36 }, color: '#06b6d4' },
+      { id: 'det-e2', code: 'D10', label: 'Transverse Crack', confidence: 0.88, severity: 'Low', box: { x: 46, y: 52, w: 38, h: 10 }, color: '#06b6d4' },
     ],
   },
 ];
@@ -135,64 +69,39 @@ const ROADVISION_SCENARIOS = [
 const DATALENS_ROLES = [
   {
     roleId: 'GDF',
-    alias: 'GDF001',
-    title: 'Global Data Foundation (Executive)',
-    scope: 'All 8 Metro Hubs (Global)',
-    clsAccess: 'Unmasked Full Compensation & Band Percentiles',
+    title: 'Global Data Foundation',
+    scope: 'All 8 Metro Hubs',
+    clsAccess: 'Unmasked Compensation Bands',
     activeRows: 1240,
-    qualityScore: '98.4%',
-    avgCtcLpa: '₹24.6 LPA',
     cities: ['Bengaluru', 'Mumbai', 'New Delhi', 'Hyderabad', 'Pune', 'Chennai', 'Kolkata', 'Gurugram'],
     sampleRecords: [
-      { empId: 'EMP-1042', city: 'Bengaluru', dept: 'AI Platform', band: 'L6', ctc: '₹34.5 LPA', status: 'Verified' },
-      { empId: 'EMP-2089', city: 'Mumbai', dept: 'Risk Analytics', band: 'L5', ctc: '₹26.0 LPA', status: 'Verified' },
-      { empId: 'EMP-3114', city: 'Kolkata', dept: 'P&O Operations', band: 'L4', ctc: '₹18.2 LPA', status: 'Auto-Remediated' },
+      { empId: 'EMP-1042', city: 'Bengaluru', dept: 'AI Platform', band: 'L6', ctc: '₹34.5 LPA' },
+      { empId: 'EMP-2089', city: 'Mumbai', dept: 'Risk Analytics', band: 'L5', ctc: '₹26.0 LPA' },
+      { empId: 'EMP-3114', city: 'Kolkata', dept: 'P&O Ops', band: 'L4', ctc: '₹18.2 LPA' },
     ],
   },
   {
     roleId: 'HRBP-BLR',
-    alias: 'HRBP_BLR',
-    title: 'HRBP — Bengaluru Hub',
-    scope: 'Locked: Bengaluru Only (RLS Active)',
-    clsAccess: 'Site Band & Remediation Scope',
+    title: 'HRBP — Bengaluru',
+    scope: 'Scoped: Bengaluru Only',
+    clsAccess: 'Site Band (Simulated CLS)',
     activeRows: 342,
-    qualityScore: '99.1%',
-    avgCtcLpa: '₹28.2 LPA',
     cities: ['Bengaluru'],
     sampleRecords: [
-      { empId: 'EMP-1042', city: 'Bengaluru', dept: 'AI Platform', band: 'L6', ctc: '₹34.5 LPA', status: 'Verified' },
-      { empId: 'EMP-1098', city: 'Bengaluru', dept: 'Cloud Infra', band: 'L5', ctc: '₹25.8 LPA', status: 'Verified' },
-      { empId: 'EMP-1140', city: 'Bengaluru', dept: 'Data Science', band: 'L5', ctc: '₹27.4 LPA', status: 'Band Normalized' },
-    ],
-  },
-  {
-    roleId: 'HRBP-KOL',
-    alias: 'HRBP_KOL',
-    title: 'HRBP — Kolkata (MOM / P&O)',
-    scope: 'Locked: Kolkata Only (RLS Active)',
-    clsAccess: 'Site Band & Remediation Scope',
-    activeRows: 128,
-    qualityScore: '97.6%',
-    avgCtcLpa: '₹17.9 LPA',
-    cities: ['Kolkata'],
-    sampleRecords: [
-      { empId: 'EMP-3114', city: 'Kolkata', dept: 'P&O Operations', band: 'L4', ctc: '₹18.2 LPA', status: 'Auto-Remediated' },
-      { empId: 'EMP-3190', city: 'Kolkata', dept: 'Enterprise QA', band: 'L4', ctc: '₹16.8 LPA', status: 'Verified' },
+      { empId: 'EMP-1042', city: 'Bengaluru', dept: 'AI Platform', band: 'L6', ctc: '₹34.5 LPA' },
+      { empId: 'EMP-1098', city: 'Bengaluru', dept: 'Cloud Infra', band: 'L5', ctc: '₹25.8 LPA' },
     ],
   },
   {
     roleId: 'HRBP-MUM',
-    alias: 'HRBP_MUM',
-    title: 'HRBP — Mumbai Hub',
-    scope: 'Locked: Mumbai Only (RLS Active)',
-    clsAccess: 'Site Band & Remediation Scope',
+    title: 'HRBP — Mumbai',
+    scope: 'Scoped: Mumbai Only',
+    clsAccess: 'Site Band (Simulated CLS)',
     activeRows: 215,
-    qualityScore: '98.8%',
-    avgCtcLpa: '₹25.4 LPA',
     cities: ['Mumbai'],
     sampleRecords: [
-      { empId: 'EMP-2089', city: 'Mumbai', dept: 'Risk Analytics', band: 'L5', ctc: '₹26.0 LPA', status: 'Verified' },
-      { empId: 'EMP-2145', city: 'Mumbai', dept: 'FinTech API', band: 'L5', ctc: '₹24.8 LPA', status: 'Verified' },
+      { empId: 'EMP-2089', city: 'Mumbai', dept: 'Risk Analytics', band: 'L5', ctc: '₹26.0 LPA' },
+      { empId: 'EMP-2145', city: 'Mumbai', dept: 'FinTech API', band: 'L5', ctc: '₹24.8 LPA' },
     ],
   },
 ];
@@ -200,83 +109,43 @@ const DATALENS_ROLES = [
 const ROOTED_TABLES = [
   {
     table: 'food_listings',
-    normForm: '3NF Core Entity',
     pk: 'listing_id (BIGSERIAL PRIMARY KEY)',
-    fk: 'donor_id REFERENCES donors(donor_id) ON DELETE RESTRICT',
-    constraints: 'CHECK (quantity_kg > 0 AND expiry_timestamp > created_at)',
-    sqlPreview: `SELECT f.category,
-       SUM(f.quantity_kg) AS listed_kg,
-       COALESCE(SUM(c.claimed_kg) FILTER (WHERE c.status IN ('Completed','Collected')), 0) AS recovered_kg,
-       ROUND(100.0 * COALESCE(SUM(c.claimed_kg) FILTER (WHERE c.status IN ('Completed','Collected')), 0) / SUM(f.quantity_kg), 1) AS diversion_pct
-FROM food_listings f
-LEFT JOIN claims c ON f.listing_id = c.listing_id
-GROUP BY f.category;`,
+    fk: 'donor_id REFERENCES donors(donor_id)',
+    sql: `SELECT category, SUM(quantity_kg) AS listed_kg
+FROM food_listings
+GROUP BY category;`,
   },
   {
     table: 'claims',
-    normForm: '3NF Transactional Ledger',
     pk: 'claim_id (BIGSERIAL PRIMARY KEY)',
-    fk: 'listing_id REFERENCES food_listings(listing_id), recipient_id REFERENCES recipients(recipient_id)',
-    constraints: "CHECK (claimed_kg > 0 AND status IN ('Pending','Approved','Collected','Completed','Cancelled'))",
-    sqlPreview: `INSERT INTO claims (listing_id, recipient_id, claimed_kg, status, pickup_window)
-VALUES (1048, 22, 38.5, 'Collected', NOW() + INTERVAL '90 minutes')
-RETURNING claim_id, status, claimed_kg;`,
+    fk: 'listing_id REFERENCES food_listings(listing_id)',
+    sql: `INSERT INTO claims (listing_id, recipient_id, claimed_kg, status)
+VALUES (1048, 22, 38.5, 'Collected');`,
   },
   {
-    table: 'donors & recipients',
-    normForm: '3NF Master Entities',
-    pk: 'donor_id / recipient_id (SERIAL PRIMARY KEY)',
-    fk: 'Referenced by listings & claims (eliminates transitive location/contact duplication)',
-    constraints: 'UNIQUE (organization_email), NOT NULL verified_fssai_code',
-    sqlPreview: `SELECT d.org_name, COUNT(f.listing_id) AS total_batches, SUM(f.quantity_kg) AS total_donated_kg
-FROM donors d
-JOIN food_listings f ON d.donor_id = f.donor_id
-GROUP BY d.donor_id, d.org_name
-ORDER BY total_donated_kg DESC LIMIT 5;`,
+    table: 'donors',
+    pk: 'donor_id (SERIAL PRIMARY KEY)',
+    fk: 'Referenced by food_listings',
+    sql: `SELECT org_name, COUNT(*) AS batches
+FROM donors JOIN food_listings USING (donor_id)
+GROUP BY org_name;`,
   },
 ];
 
-const AETHER_CITIES = [
-  {
-    city: 'Manipal, IN',
-    coords: '13.3525° N, 74.7928° E',
-    tempC: 29.4,
-    rhPct: 76,
-    dewPointC: 24.7,
-    wetBulbC: 26.1,
-    aqi: 42,
-    regime: 'Warm Coastal Monsoon · High Latent Humidity',
-  },
-  {
-    city: 'New Delhi, IN',
-    coords: '28.6139° N, 77.2090° E',
-    tempC: 34.2,
-    rhPct: 41,
-    dewPointC: 19.1,
-    wetBulbC: 23.4,
-    aqi: 138,
-    regime: 'Semi-Arid Continental · Moderate AQI Advisory',
-  },
-  {
-    city: 'Bengaluru, IN',
-    coords: '12.9716° N, 77.5946° E',
-    tempC: 25.8,
-    rhPct: 62,
-    dewPointC: 17.9,
-    wetBulbC: 20.5,
-    aqi: 54,
-    regime: 'Deccan Plateau Temperate · Optimal Outdoor Index',
-  },
-  {
-    city: 'Pune, IN',
-    coords: '18.5204° N, 73.8567° E',
-    tempC: 27.6,
-    rhPct: 55,
-    dewPointC: 17.7,
-    wetBulbC: 20.9,
-    aqi: 61,
-    regime: 'Leeward Western Ghats · Clear Visibility',
-  },
+interface CitySample {
+  city: string;
+  coords: string;
+  tempC: number;
+  wetBulbC: number;
+  dewPointC: number;
+  aqi: number;
+}
+
+const AETHER_CITIES: CitySample[] = [
+  { city: 'Manipal, IN', coords: '13.35° N, 74.79° E', tempC: 29.4, wetBulbC: 26.1, dewPointC: 24.7, aqi: 42 },
+  { city: 'New Delhi, IN', coords: '28.61° N, 77.21° E', tempC: 34.2, wetBulbC: 23.4, dewPointC: 19.1, aqi: 138 },
+  { city: 'Bengaluru, IN', coords: '12.97° N, 77.59° E', tempC: 24.8, wetBulbC: 19.8, dewPointC: 17.5, aqi: 54 },
+  { city: 'Mumbai, IN', coords: '19.08° N, 72.88° E', tempC: 31.1, wetBulbC: 26.8, dewPointC: 25.2, aqi: 89 },
 ];
 
 export const InteractiveProjectLab: React.FC<InteractiveProjectLabProps> = ({
@@ -284,282 +153,253 @@ export const InteractiveProjectLab: React.FC<InteractiveProjectLabProps> = ({
   project,
 }) => {
   // RoadVision state
-  const [rvScenarioIdx, setRvScenarioIdx] = useState(0);
-  const [rvSplitPos, setRvSplitPos] = useState(78);
-  const [rvShowBoxes, setRvShowBoxes] = useState(true);
-  const [rvShowBlackHat, setRvShowBlackHat] = useState(true);
+  const [rvIdx, setRvIdx] = useState(0);
+  const [rvThreshold, setRvThreshold] = useState(0.75);
+
+  // Drishya state
+  const [drConsole, setDrConsole] = useState<string>('All');
+  const [drAckTags, setDrAckTags] = useState<string[]>(['LI-305']);
 
   // DataLens state
-  const [dlRoleIdx, setDlRoleIdx] = useState(0);
+  const [dlIdx, setDlIdx] = useState(0);
 
   // Rooted state
-  const [rtTableIdx, setRtTableIdx] = useState(0);
-  const [rtSimulatedBatches, setRtSimulatedBatches] = useState(0);
+  const [rtIdx, setRtIdx] = useState(0);
+  const [rtBatches, setRtBatches] = useState(0);
 
   // BLUME state
-  const [blMetricKey, setBlMetricKey] = useState<'mAP50' | 'precision' | 'mAP50_95' | 'fpsCpuOrEdge'>('mAP50');
+  const [blMetric, setBlMetric] = useState<'mAP50' | 'precision' | 'fpsCpuOrEdge'>('mAP50');
 
-  // AETHER state
-  const [aeCityIdx, setAeCityIdx] = useState(0);
-  const [aeSimMode, setAeSimMode] = useState<'live' | 'cache-hit' | 'boundary-error'>('cache-hit');
-  const [aeCacheHits, setAeCacheHits] = useState(14);
+  // AETHER state backed by a REAL capacity-2 LRU Cache
+  const lruRef = useRef<LRUCache<string, CitySample>>(new LRUCache(2));
+  const [aeCity, setAeCity] = useState<CitySample>(AETHER_CITIES[0]);
+  const [aeStatus, setAeStatus] = useState<string>('Select a city to query the capacity-2 LRU cache.');
+  const [aeStats, setAeStats] = useState({ hits: 0, misses: 0, keys: [] as string[] });
 
-  if (demoType === 'roadvision-inspector') {
-    const scenario = ROADVISION_SCENARIOS[rvScenarioIdx];
-    const pciColor =
-      scenario.pciScore >= 70
-        ? 'text-emerald-400 border-emerald-500/30 bg-emerald-500/10'
-        : scenario.pciScore >= 40
-        ? 'text-amber-400 border-amber-500/30 bg-amber-500/10'
-        : 'text-rose-400 border-rose-500/30 bg-rose-500/10';
+  const filteredAlarms = useMemo(
+    () =>
+      drConsole === 'All'
+        ? DRISHYA_SAMPLE_ALARMS
+        : DRISHYA_SAMPLE_ALARMS.filter((a) => a.console === drConsole),
+    [drConsole]
+  );
 
+  const handleQueryCity = (city: CitySample) => {
+    const cache = lruRef.current;
+    const cached = cache.get(city.city);
+    if (cached) {
+      setAeCity(cached);
+      setAeStatus(`CACHE HIT — "${city.city}" served directly from LRU cache (capacity 2).`);
+    } else {
+      const evicted = cache.set(city.city, city);
+      setAeCity(city);
+      setAeStatus(
+        evicted
+          ? `CACHE MISS — Loaded "${city.city}" from sample dataset and evicted "${evicted}".`
+          : `CACHE MISS — Loaded "${city.city}" into LRU cache (capacity 2).`
+      );
+    }
+    setAeStats({
+      hits: cache.hits,
+      misses: cache.misses,
+      keys: cache.keysMostRecentFirst(),
+    });
+  };
+
+  const handleResetCache = () => {
+    lruRef.current.clear();
+    setAeStats({ hits: 0, misses: 0, keys: [] });
+    setAeStatus('LRU cache cleared. Next city selection will be a cache miss.');
+  };
+
+  if (demoType === 'drishya-alarm-lab') {
     return (
-      <div className="rounded-xl border border-slate-800/90 bg-[#070b14] p-4 sm:p-5 shadow-inner">
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-slate-800/80">
-          <div className="flex items-center gap-2">
-            <span className="inline-flex h-2 w-2 rounded-full bg-cyan-400 animate-pulse" />
-            <span className="font-mono text-xs uppercase tracking-wider text-cyan-300 font-semibold">
-              Interactive AI Lab · RoadVision WBF Ensemble + ASTM D6433 Inspector
-            </span>
+      <div className="rounded-xl border border-border-glass bg-surface-card p-4 sm:p-5">
+        <DisclosureBanner text="Simulation preview using sample alarm records. No external plant is connected, there is no plant write path, and the chattering classifier is disabled." />
+
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-border-glass">
+          <div className="flex items-center gap-2 text-xs font-semibold text-primary-container">
+            <Bell className="w-4 h-4" />
+            <span>Sample Alarm Grouping Workspace</span>
           </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            {ROADVISION_SCENARIOS.map((sc, idx) => (
+          <div className="flex flex-wrap gap-1.5">
+            {['All', 'CDU-North', 'Utilities-West'].map((c) => (
               <button
-                key={sc.id}
+                key={c}
                 type="button"
-                onClick={() => setRvScenarioIdx(idx)}
-                className={`px-2.5 py-1 rounded-md font-mono text-xs transition-colors ${
-                  rvScenarioIdx === idx
-                    ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-400/50'
-                    : 'bg-slate-900/90 text-slate-400 border border-slate-800 hover:text-slate-200'
+                onClick={() => setDrConsole(c)}
+                className={`px-2.5 py-1 rounded-md text-xs font-medium border ${
+                  drConsole === c
+                    ? 'bg-primary-container text-on-accent border-primary-container'
+                    : 'bg-surface-elevated border-border-glass text-text-muted hover:text-text-primary'
                 }`}
               >
-                Sample 0{idx + 1}
+                {c}
               </button>
             ))}
           </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-          {/* Interactive Visual Pavement Viewport */}
-          <div className="lg:col-span-7 flex flex-col justify-between rounded-lg border border-slate-800 bg-[#0b1120] p-3 relative overflow-hidden">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-2 z-10">
-              <span className="font-mono text-xs text-slate-300 truncate">{scenario.name}</span>
-              <span className="font-mono text-[11px] text-cyan-400 bg-cyan-950/60 border border-cyan-800/50 px-2 py-0.5 rounded">
-                ONNX CPU: {scenario.inferenceMs} ms
-              </span>
-            </div>
-
-            {/* Simulated Roadway Surface + Split Screen Comparator */}
-            <div className="relative h-52 sm:h-60 w-full rounded-lg overflow-hidden border border-slate-800 select-none bg-gradient-to-b from-slate-900 via-[#151d2e] to-[#111827]">
-              {/* Perspective Horizon Grid & Road Lane */}
-              <svg className="absolute inset-0 w-full h-full" viewBox="0 0 400 220" preserveAspectRatio="none">
-                <defs>
-                  <pattern id="asphaltGrain" width="8" height="8" patternUnits="userSpaceOnUse">
-                    <circle cx="2" cy="2" r="0.7" fill="rgba(148,163,184,0.12)" />
-                    <circle cx="6" cy="5" r="0.9" fill="rgba(71,85,105,0.16)" />
-                  </pattern>
-                </defs>
-                {/* Sky / Horizon */}
-                <rect x="0" y="0" width="400" height="52" fill="#060a12" />
-                <line x1="0" y1="52" x2="400" y2="52" stroke="#1e293b" strokeWidth="1" strokeDasharray="4 4" />
-                <text x="10" y="45" fill="#64748b" fontSize="8" fontFamily="monospace">
-                  PERSPECTIVE HORIZON FILTER (SUPPRESSES SKY/TREES)
-                </text>
-                {/* Trapezoid Roadway */}
-                <polygon points="110,52 290,52 395,220 5,220" fill="#161f30" />
-                <polygon points="110,52 290,52 395,220 5,220" fill="url(#asphaltGrain)" />
-                {/* Lane Markings */}
-                <line x1="115" y1="52" x2="18" y2="220" stroke="#475569" strokeWidth="2" />
-                <line x1="285" y1="52" x2="382" y2="220" stroke="#475569" strokeWidth="2" />
-                <line x1="200" y1="56" x2="200" y2="220" stroke="#eab308" strokeWidth="2" strokeDasharray="12 10" strokeOpacity="0.65" />
-
-                {/* Physical Road Cracks / Pothole Shapes */}
-                {scenario.detections.map((d) => {
-                  const cx = (d.box.x + d.box.w / 2) * 4;
-                  const cy = (d.box.y + d.box.h / 2) * 2.2;
-                  return (
-                    <g key={`raw-${d.id}`}>
-                      {d.code === 'D40' ? (
-                        <ellipse
-                          cx={cx}
-                          cy={cy}
-                          rx={d.box.w * 1.4}
-                          ry={d.box.h * 0.75}
-                          fill="#090d16"
-                          stroke="#334155"
-                          strokeWidth="2"
-                        />
-                      ) : (
-                        <path
-                          d={`M ${d.box.x * 4} ${d.box.y * 2.2 + 8} Q ${cx} ${cy - 8}, ${(d.box.x + d.box.w) * 4} ${(d.box.y + d.box.h) * 2.2 - 4}`}
-                          stroke="#090d16"
-                          strokeWidth="3"
-                          fill="none"
-                        />
-                      )}
-                    </g>
-                  );
-                })}
-              </svg>
-
-              {/* Forensic WBF Overlay Clipped by Split Slider */}
-              <div
-                className="absolute inset-0 pointer-events-none"
-                style={{ clipPath: `inset(0 ${100 - rvSplitPos}% 0 0)` }}
-              >
-                {scenario.detections.map((det) => (
-                  <div
-                    key={det.id}
-                    style={{
-                      left: `${det.box.x}%`,
-                      top: `${det.box.y}%`,
-                      width: `${det.box.w}%`,
-                      height: `${det.box.h}%`,
-                      borderColor: rvShowBoxes ? det.color : 'transparent',
-                    }}
-                    className={`absolute rounded transition-all ${
-                      rvShowBoxes ? 'border-2 bg-slate-950/25' : ''
-                    }`}
-                  >
-                    {rvShowBlackHat && (
-                      <div
-                        className="absolute inset-1 rounded-sm opacity-45"
-                        style={{
-                          backgroundImage: `radial-gradient(${det.color} 1.25px, transparent 1.25px)`,
-                          backgroundSize: '6px 6px',
-                        }}
-                      />
-                    )}
-                    {rvShowBoxes && (
-                      <div
-                        style={{ backgroundColor: det.color }}
-                        className="absolute -top-5 left-0 px-1.5 py-0.5 rounded-t text-[10px] font-mono font-bold text-slate-950 whitespace-nowrap shadow"
-                      >
-                        {det.code} · {(det.confidence * 100).toFixed(0)}% · {det.severity}
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-
-              {/* Split Slider Divider Line */}
-              <div
-                className="absolute top-0 bottom-0 w-0.5 bg-cyan-400 shadow-[0_0_10px_#22d3ee] pointer-events-none"
-                style={{ left: `${rvSplitPos}%` }}
-              >
-                <div className="absolute top-2 -left-14 bg-slate-950/90 border border-cyan-500/40 px-1.5 py-0.5 rounded text-[9px] font-mono text-cyan-300">
-                  WBF AI
-                </div>
-                <div className="absolute top-2 left-2 bg-slate-950/90 border border-slate-700 px-1.5 py-0.5 rounded text-[9px] font-mono text-slate-400">
-                  RAW
-                </div>
-              </div>
-            </div>
-
-            {/* Interactive Controls Bar */}
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-800/80">
-              <div className="flex items-center gap-2 flex-1 min-w-[180px]">
-                <Sliders className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-                <span className="font-mono text-[11px] text-slate-400">Compare Split:</span>
-                <input
-                  type="range"
-                  aria-label="RoadVision AI before and after comparison slider"
-                  min={5}
-                  max={95}
-                  value={rvSplitPos}
-                  onChange={(e) => setRvSplitPos(Number(e.target.value))}
-                  className="w-full accent-cyan-400 cursor-pointer h-1.5 bg-slate-800 rounded-lg"
-                />
-                <span className="font-mono text-[11px] text-cyan-300 w-9 text-right">{rvSplitPos}%</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setRvShowBoxes((v) => !v)}
-                  className={`px-2 py-1 rounded text-[11px] font-mono border transition ${
-                    rvShowBoxes
-                      ? 'bg-indigo-500/20 border-indigo-400/50 text-indigo-200'
-                      : 'bg-slate-900 border-slate-800 text-slate-400'
-                  }`}
-                >
-                  {rvShowBoxes ? '✓ WBF Boxes' : '○ WBF Boxes'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setRvShowBlackHat((v) => !v)}
-                  className={`px-2 py-1 rounded text-[11px] font-mono border transition ${
-                    rvShowBlackHat
-                      ? 'bg-cyan-500/20 border-cyan-400/50 text-cyan-200'
-                      : 'bg-slate-900 border-slate-800 text-slate-400'
-                  }`}
-                >
-                  {rvShowBlackHat ? '✓ Black-Hat Mask' : '○ Black-Hat Mask'}
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Right Panel: ASTM D6433 Severity & Road Health Telemetry */}
-          <div className="lg:col-span-5 flex flex-col justify-between rounded-lg border border-slate-800 bg-[#0b1120] p-3.5">
-            <div>
-              <div className="flex items-center justify-between gap-2 pb-2.5 mb-3 border-b border-slate-800">
-                <div>
-                  <div className="text-[11px] font-mono uppercase tracking-wider text-slate-400">
-                    ASTM D6433 Pavement Condition Index
-                  </div>
-                  <div className="text-xs text-slate-300 mt-0.5">
-                    Non-linear CDV Deduct Curve ($q = {scenario.qCount}$)
-                  </div>
-                </div>
-                <div className={`px-3 py-1.5 rounded-lg border font-mono text-right ${pciColor}`}>
-                  <div className="text-lg font-bold leading-none">PCI {scenario.pciScore}</div>
-                  <div className="text-[10px] uppercase tracking-wider mt-0.5">{scenario.pciRating}</div>
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                {scenario.detections.map((det) => (
-                  <div
-                    key={det.id}
-                    className="p-2.5 rounded-lg bg-slate-900/90 border border-slate-800/90 flex items-center justify-between gap-2"
-                  >
-                    <div>
-                      <div className="flex items-center gap-1.5">
-                        <span
-                          className="inline-block w-2 h-2 rounded-full"
-                          style={{ backgroundColor: det.color }}
-                        />
-                        <span className="font-mono text-xs font-semibold text-slate-200">
-                          {det.code} · {det.label}
-                        </span>
-                      </div>
-                      <div className="font-mono text-[11px] text-slate-400 mt-0.5">
-                        WBF Conf: {(det.confidence * 100).toFixed(0)}% · Black-Hat Fissure: {det.blackHatRatio}
-                      </div>
-                    </div>
-                    <div className="text-right shrink-0">
-                      <span
-                        className={`inline-block px-2 py-0.5 rounded text-[10px] font-mono font-semibold ${
-                          det.severity === 'High'
-                            ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
-                            : det.severity === 'Medium'
-                            ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
-                            : 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/30'
+        <div className="overflow-x-auto rounded-lg border border-border-glass">
+          <table className="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr className="bg-surface-elevated border-b border-border-glass text-text-muted">
+                <th className="p-2.5 font-semibold">Tag</th>
+                <th className="p-2.5 font-semibold">Console</th>
+                <th className="p-2.5 font-semibold">Asset</th>
+                <th className="p-2.5 font-semibold">Activations</th>
+                <th className="p-2.5 font-semibold">In-App State</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border-glass bg-surface-card">
+              {filteredAlarms.map((alarm) => {
+                const acked = drAckTags.includes(alarm.tag);
+                return (
+                  <tr key={alarm.tag}>
+                    <td className="p-2.5 font-mono font-semibold text-text-primary">{alarm.tag}</td>
+                    <td className="p-2.5 text-text-muted">{alarm.console}</td>
+                    <td className="p-2.5 text-text-muted">{alarm.asset}</td>
+                    <td className="p-2.5 font-mono text-text-primary">{alarm.activations}</td>
+                    <td className="p-2.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setDrAckTags((prev) =>
+                            prev.includes(alarm.tag)
+                              ? prev.filter((t) => t !== alarm.tag)
+                              : [...prev, alarm.tag]
+                          )
+                        }
+                        className={`px-2 py-0.5 rounded-full text-[11px] font-medium border ${
+                          acked
+                            ? 'bg-accent-success/10 text-accent-success border-accent-success/35'
+                            : 'bg-surface-elevated text-text-muted border-border-glass hover:text-text-primary'
                         }`}
                       >
-                        {det.severity} (-{det.deduct})
-                      </span>
-                    </div>
-                  </div>
-                ))}
+                        {acked ? 'Acknowledged (local)' : 'Acknowledge locally'}
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    );
+  }
+
+  if (demoType === 'roadvision-inspector') {
+    const scenario = ROADVISION_SCENARIOS[rvIdx];
+    const visibleDetections = scenario.detections.filter((d) => d.confidence >= rvThreshold);
+
+    return (
+      <div className="rounded-xl border border-border-glass bg-surface-card p-4 sm:p-5">
+        <DisclosureBanner text="Sample bounding-box visualization illustrating the 4 standardized RoadVision defect categories and confidence thresholding. Not live model inference." />
+
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-border-glass">
+          <div className="flex items-center gap-2 text-xs font-semibold text-primary-container">
+            <Sliders className="w-4 h-4" />
+            <span>Sample Pavement Inspector</span>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {ROADVISION_SCENARIOS.map((s, idx) => (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => setRvIdx(idx)}
+                className={`px-2.5 py-1 rounded-md text-xs font-medium border ${
+                  rvIdx === idx
+                    ? 'bg-primary-container text-on-accent border-primary-container'
+                    : 'bg-surface-elevated border-border-glass text-text-muted hover:text-text-primary'
+                }`}
+              >
+                {s.name.split('·')[0].trim()}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+          <div className="md:col-span-7">
+            <svg
+              viewBox="0 0 400 220"
+              className="w-full rounded-lg border border-border-glass bg-slate-900"
+              role="img"
+              aria-label={`Illustrative pavement distress boxes for ${scenario.name}`}
+            >
+              <rect x="0" y="0" width="400" height="220" fill="#1e293b" />
+              <line x1="200" y1="0" x2="200" y2="220" stroke="#475569" strokeDasharray="10 10" strokeWidth="2" />
+              {visibleDetections.map((d) => (
+                <g key={d.id}>
+                  <rect
+                    x={d.box.x * 4}
+                    y={d.box.y * 2.2}
+                    width={d.box.w * 4}
+                    height={d.box.h * 2.2}
+                    fill={`${d.color}22`}
+                    stroke={d.color}
+                    strokeWidth="2"
+                    rx="4"
+                  />
+                  <text
+                    x={d.box.x * 4 + 4}
+                    y={d.box.y * 2.2 + 13}
+                    fill="#f8fafc"
+                    fontSize="10"
+                    fontFamily="monospace"
+                  >
+                    {d.code} {Math.round(d.confidence * 100)}%
+                  </text>
+                </g>
+              ))}
+            </svg>
+          </div>
+
+          <div className="md:col-span-5 space-y-3 text-xs">
+            <div className="p-3 rounded-lg bg-surface-elevated border border-border-glass">
+              <label htmlFor="rv-threshold" className="flex justify-between mb-1.5 font-medium text-text-primary">
+                <span>Confidence threshold</span>
+                <span className="font-mono text-primary-container">{Math.round(rvThreshold * 100)}%</span>
+              </label>
+              <input
+                id="rv-threshold"
+                type="range"
+                min="0.5"
+                max="0.98"
+                step="0.02"
+                value={rvThreshold}
+                onChange={(e) => setRvThreshold(Number(e.target.value))}
+                className="w-full"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div className="p-3 rounded-lg bg-surface-elevated border border-border-glass">
+                <div className="text-text-muted">Sample PCI</div>
+                <div className="font-display text-lg font-bold text-text-primary">
+                  {scenario.pciScore} ({scenario.pciRating})
+                </div>
+              </div>
+              <div className="p-3 rounded-lg bg-surface-elevated border border-border-glass">
+                <div className="text-text-muted">Visible Boxes</div>
+                <div className="font-display text-lg font-bold text-primary-container">
+                  {visibleDetections.length} / {scenario.detections.length}
+                </div>
               </div>
             </div>
 
-            <div className="mt-3 pt-2.5 border-t border-slate-800/80 flex items-center justify-between text-[11px] font-mono text-slate-400">
-              <span>Ensemble: India-Specialist + Global YOLOv8n</span>
-              <span className="text-emerald-400">CDV: -{scenario.cdvValue} pts</span>
-            </div>
+            <ul className="space-y-1.5">
+              {visibleDetections.map((d) => (
+                <li
+                  key={d.id}
+                  className="p-2 rounded-lg bg-surface-elevated border border-border-glass flex justify-between"
+                >
+                  <span className="text-text-primary font-medium">{d.label}</span>
+                  <span className="font-mono text-text-muted">{d.severity}</span>
+                </li>
+              ))}
+            </ul>
           </div>
         </div>
       </div>
@@ -567,26 +407,26 @@ export const InteractiveProjectLab: React.FC<InteractiveProjectLabProps> = ({
   }
 
   if (demoType === 'datalens-governance') {
-    const role = DATALENS_ROLES[dlRoleIdx];
+    const role = DATALENS_ROLES[dlIdx];
     return (
-      <div className="rounded-xl border border-slate-800/90 bg-[#070b14] p-4 sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-slate-800/80">
-          <div className="flex items-center gap-2">
-            <Shield className="w-4 h-4 text-indigo-400" />
-            <span className="font-mono text-xs uppercase tracking-wider text-indigo-300 font-semibold">
-              Interactive Governance Simulator · RLS & CLS Role Perimeter
-            </span>
+      <div className="rounded-xl border border-border-glass bg-surface-card p-4 sm:p-5">
+        <DisclosureBanner text="Client-side RLS/CLS simulation for demonstration only — not a live security enforcement layer." />
+
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-border-glass">
+          <div className="flex items-center gap-2 text-xs font-semibold text-primary-container">
+            <Shield className="w-4 h-4" />
+            <span>Role Scope Simulator</span>
           </div>
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap gap-1.5">
             {DATALENS_ROLES.map((r, idx) => (
               <button
                 key={r.roleId}
                 type="button"
-                onClick={() => setDlRoleIdx(idx)}
-                className={`px-2.5 py-1 rounded-md font-mono text-xs transition-colors ${
-                  dlRoleIdx === idx
-                    ? 'bg-indigo-500/25 text-indigo-200 border border-indigo-400/50'
-                    : 'bg-slate-900 text-slate-400 border border-slate-800 hover:text-slate-200'
+                onClick={() => setDlIdx(idx)}
+                className={`px-2.5 py-1 rounded-md text-xs font-medium border ${
+                  dlIdx === idx
+                    ? 'bg-primary-container text-on-accent border-primary-container'
+                    : 'bg-surface-elevated border-border-glass text-text-muted hover:text-text-primary'
                 }`}
               >
                 {r.roleId}
@@ -595,122 +435,71 @@ export const InteractiveProjectLab: React.FC<InteractiveProjectLabProps> = ({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          <div className="lg:col-span-5 rounded-lg border border-slate-800 bg-[#0b1120] p-3.5 flex flex-col justify-between">
-            <div>
-              <div className="flex items-center justify-between">
-                <span className="font-mono text-xs text-indigo-400 font-semibold">{role.title}</span>
-                <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
-                  Alias: {role.alias}
-                </span>
-              </div>
-              <p className="text-xs text-slate-300 mt-2 font-mono">{role.scope}</p>
-
-              <div className="grid grid-cols-3 gap-2 mt-3">
-                <div className="p-2 rounded bg-slate-900/90 border border-slate-800">
-                  <div className="text-[10px] font-mono text-slate-400">Visible Rows</div>
-                  <div className="text-sm font-mono font-bold text-white mt-0.5">{role.activeRows}</div>
-                </div>
-                <div className="p-2 rounded bg-slate-900/90 border border-slate-800">
-                  <div className="text-[10px] font-mono text-slate-400">Scoped Mean</div>
-                  <div className="text-sm font-mono font-bold text-emerald-400 mt-0.5">{role.avgCtcLpa}</div>
-                </div>
-                <div className="p-2 rounded bg-slate-900/90 border border-slate-800">
-                  <div className="text-[10px] font-mono text-slate-400">Data Quality</div>
-                  <div className="text-sm font-mono font-bold text-cyan-400 mt-0.5">{role.qualityScore}</div>
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-3 pt-2.5 border-t border-slate-800/80">
-              <div className="text-[11px] font-mono text-slate-400 mb-1.5">Authorized Metro Perimeters:</div>
-              <div className="flex flex-wrap gap-1">
-                {['Bengaluru', 'Mumbai', 'New Delhi', 'Hyderabad', 'Pune', 'Chennai', 'Kolkata', 'Gurugram'].map(
-                  (city) => {
-                    const allowed = role.cities.includes(city);
-                    return (
-                      <span
-                        key={city}
-                        className={`px-2 py-0.5 rounded text-[10px] font-mono border ${
-                          allowed
-                            ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                            : 'bg-slate-950 border-slate-800/70 text-slate-600 line-through'
-                        }`}
-                      >
-                        {city}
-                      </span>
-                    );
-                  }
-                )}
-              </div>
-            </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4 text-xs">
+          <div className="p-3 rounded-lg bg-surface-elevated border border-border-glass">
+            <div className="text-text-muted">Active Role</div>
+            <div className="font-semibold text-text-primary mt-0.5">{role.title}</div>
           </div>
+          <div className="p-3 rounded-lg bg-surface-elevated border border-border-glass">
+            <div className="text-text-muted">Simulated Scope</div>
+            <div className="font-semibold text-primary-container mt-0.5">{role.scope}</div>
+          </div>
+          <div className="p-3 rounded-lg bg-surface-elevated border border-border-glass">
+            <div className="text-text-muted">Sample Rows Visible</div>
+            <div className="font-semibold text-accent-success mt-0.5">{role.activeRows}</div>
+          </div>
+        </div>
 
-          <div className="lg:col-span-7 rounded-lg border border-slate-800 bg-[#0b1120] p-3.5 overflow-x-auto">
-            <div className="flex items-center justify-between mb-2">
-              <span className="font-mono text-xs text-slate-300">
-                RLS-Filtered Partition Preview & Quality Remediation Stream
-              </span>
-              <span className="font-mono text-[11px] text-emerald-400">CLS Policy: Verified</span>
-            </div>
-            <table className="w-full text-left border-collapse font-mono text-xs">
-              <thead>
-                <tr className="border-b border-slate-800 text-slate-400 text-[11px]">
-                  <th className="py-1.5 pr-2">Emp ID</th>
-                  <th className="py-1.5 pr-2">Metro Hub</th>
-                  <th className="py-1.5 pr-2">Band</th>
-                  <th className="py-1.5 pr-2">Comp (CLS)</th>
-                  <th className="py-1.5">Quality State</th>
+        <div className="overflow-x-auto rounded-lg border border-border-glass">
+          <table className="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr className="bg-surface-elevated border-b border-border-glass text-text-muted">
+                <th className="p-2.5 font-semibold">Employee ID</th>
+                <th className="p-2.5 font-semibold">City</th>
+                <th className="p-2.5 font-semibold">Department</th>
+                <th className="p-2.5 font-semibold">Band</th>
+                <th className="p-2.5 font-semibold">Sample CTC</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border-glass bg-surface-card">
+              {role.sampleRecords.map((rec) => (
+                <tr key={rec.empId}>
+                  <td className="p-2.5 font-mono text-text-primary">{rec.empId}</td>
+                  <td className="p-2.5 text-text-muted">{rec.city}</td>
+                  <td className="p-2.5 text-text-muted">{rec.dept}</td>
+                  <td className="p-2.5 font-mono text-text-primary">{rec.band}</td>
+                  <td className="p-2.5 font-mono text-accent-success">{rec.ctc}</td>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800/60">
-                {role.sampleRecords.map((rec) => (
-                  <tr key={rec.empId} className="text-slate-200">
-                    <td className="py-2 pr-2 text-indigo-300">{rec.empId}</td>
-                    <td className="py-2 pr-2">{rec.city}</td>
-                    <td className="py-2 pr-2">{rec.band}</td>
-                    <td className="py-2 pr-2 text-emerald-300">{rec.ctc}</td>
-                    <td className="py-2">
-                      <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-[10px] text-cyan-300">
-                        {rec.status}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <div className="mt-3 pt-2 border-t border-slate-800/80 text-[11px] font-mono text-slate-400 flex flex-wrap items-center justify-between gap-2">
-              <span>6-Service Mesh: Gateway → RBAC Guard → Quality → Analytics → Audit</span>
-              <span className="text-indigo-300">Zero Cross-Site Leakage</span>
-            </div>
-          </div>
+              ))}
+            </tbody>
+          </table>
         </div>
       </div>
     );
   }
 
   if (demoType === 'rooted-schema-kpi') {
-    const activeTable = ROOTED_TABLES[rtTableIdx];
-    const currentDiversion = Math.min(75.0, +(64.2 + rtSimulatedBatches * 2.7).toFixed(1));
+    const active = ROOTED_TABLES[rtIdx];
+    const simulatedDiversion = Math.min(75, +(45 + rtBatches * 7.5).toFixed(1));
     return (
-      <div className="rounded-xl border border-slate-800/90 bg-[#070b14] p-4 sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-slate-800/80">
-          <div className="flex items-center gap-2">
-            <Database className="w-4 h-4 text-emerald-400" />
-            <span className="font-mono text-xs uppercase tracking-wider text-emerald-300 font-semibold">
-              PostgreSQL 18 3NF Schema & Food Diversion KPI Simulator
-            </span>
+      <div className="rounded-xl border border-border-glass bg-surface-card p-4 sm:p-5">
+        <DisclosureBanner text="Simulated diversion progress illustrates a target scenario (45% baseline to 75% target), not live operational throughput." />
+
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-border-glass">
+          <div className="flex items-center gap-2 text-xs font-semibold text-primary-container">
+            <Database className="w-4 h-4" />
+            <span>3NF Schema &amp; Diversion Target Explorer</span>
           </div>
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap gap-1.5">
             {ROOTED_TABLES.map((t, idx) => (
               <button
                 key={t.table}
                 type="button"
-                onClick={() => setRtTableIdx(idx)}
-                className={`px-2.5 py-1 rounded-md font-mono text-xs transition-colors ${
-                  rtTableIdx === idx
-                    ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/50'
-                    : 'bg-slate-900 text-slate-400 border border-slate-800 hover:text-slate-200'
+                onClick={() => setRtIdx(idx)}
+                className={`px-2.5 py-1 rounded-md text-xs font-mono border ${
+                  rtIdx === idx
+                    ? 'bg-primary-container text-on-accent border-primary-container'
+                    : 'bg-surface-elevated border-border-glass text-text-muted hover:text-text-primary'
                 }`}
               >
                 {t.table}
@@ -719,74 +508,35 @@ export const InteractiveProjectLab: React.FC<InteractiveProjectLabProps> = ({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          <div className="lg:col-span-7 rounded-lg border border-slate-800 bg-[#0b1120] p-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-              <span className="font-mono text-xs font-semibold text-emerald-300">
-                Table: {activeTable.table} ({activeTable.normForm})
-              </span>
-              <span className="font-mono text-[11px] text-slate-400">ACID Transactional</span>
-            </div>
-            <div className="space-y-1 text-xs font-mono text-slate-300 mb-3">
-              <div>
-                <span className="text-slate-500">PK: </span>
-                <span className="text-cyan-300">{activeTable.pk}</span>
-              </div>
-              <div>
-                <span className="text-slate-500">FK: </span>
-                <span className="text-indigo-300">{activeTable.fk}</span>
-              </div>
-              <div>
-                <span className="text-slate-500">Constraint: </span>
-                <span className="text-amber-300">{activeTable.constraints}</span>
-              </div>
-            </div>
-            <pre className="p-3 rounded-lg bg-slate-950 border border-slate-800/90 text-[11px] font-mono text-emerald-200 overflow-x-auto leading-relaxed">
-              {activeTable.sqlPreview}
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-4 text-xs">
+          <div className="md:col-span-7 p-3.5 rounded-lg bg-surface-elevated border border-border-glass space-y-2">
+            <div className="font-mono text-text-primary font-semibold">Table: {active.table}</div>
+            <div className="text-text-muted font-mono">PK: {active.pk}</div>
+            <div className="text-text-muted font-mono">FK: {active.fk}</div>
+            <pre className="p-3 rounded-lg bg-surface-base border border-border-glass font-mono text-[11px] text-text-primary overflow-x-auto">
+              {active.sql}
             </pre>
           </div>
-
-          <div className="lg:col-span-5 rounded-lg border border-slate-800 bg-[#0b1120] p-3.5 flex flex-col justify-between">
+          <div className="md:col-span-5 p-3.5 rounded-lg bg-surface-elevated border border-border-glass flex flex-col justify-between gap-3">
             <div>
-              <div className="flex items-center justify-between mb-2">
-                <span className="font-mono text-xs text-slate-300">Executive KPI: Food Diversion Rate</span>
-                <span className="font-mono text-xs font-bold text-emerald-400">
-                  {currentDiversion}% / 75.0% Target
-                </span>
+              <div className="flex justify-between font-medium mb-2">
+                <span className="text-text-primary">Simulated Target Rate</span>
+                <span className="font-mono text-accent-success">{simulatedDiversion}% / 75%</span>
               </div>
-              <div className="w-full h-3 rounded-full bg-slate-900 border border-slate-800 overflow-hidden mb-3">
+              <div className="w-full h-3 rounded-full bg-surface-base border border-border-glass overflow-hidden">
                 <div
-                  className="h-full bg-gradient-to-r from-emerald-600 to-cyan-400 transition-all duration-300"
-                  style={{ width: `${(currentDiversion / 75) * 100}%` }}
+                  className="h-full bg-primary-container transition-all duration-300"
+                  style={{ width: `${(simulatedDiversion / 75) * 100}%` }}
                 />
               </div>
-
-              <div className="p-2.5 rounded-lg bg-slate-900/90 border border-slate-800 space-y-1.5 text-xs">
-                <div className="flex items-center justify-between font-mono">
-                  <span className="text-slate-400">Baseline Diversion:</span>
-                  <span className="text-slate-200">45.0%</span>
-                </div>
-                <div className="flex items-center justify-between font-mono">
-                  <span className="text-slate-400">Simulated NGO Pickups:</span>
-                  <span className="text-emerald-300">+{rtSimulatedBatches} Verified Batches</span>
-                </div>
-                <div className="flex items-center justify-between font-mono">
-                  <span className="text-slate-400">Implementation Transparency:</span>
-                  <span className="text-amber-300">3NF Live · Auto-Match Planned</span>
-                </div>
-              </div>
             </div>
-
-            <div className="mt-3 pt-2.5 border-t border-slate-800/80 flex items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={() => setRtSimulatedBatches((b) => (b < 4 ? b + 1 : 0))}
-                className="px-3 py-1.5 rounded-md bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-200 font-mono text-xs transition"
-              >
-                {rtSimulatedBatches < 4 ? '+ Simulate NGO Claim & Pickup' : '↺ Reset KPI Simulation'}
-              </button>
-              <span className="font-mono text-[11px] text-slate-400">PostgreSQL 18</span>
-            </div>
+            <button
+              type="button"
+              onClick={() => setRtBatches((b) => (b < 4 ? b + 1 : 0))}
+              className="px-3 py-2 rounded-lg bg-primary-container text-on-accent text-xs font-semibold"
+            >
+              {rtBatches < 4 ? 'Simulate Pickup Batch (+7.5%)' : 'Reset Simulation'}
+            </button>
           </div>
         </div>
       </div>
@@ -794,76 +544,66 @@ export const InteractiveProjectLab: React.FC<InteractiveProjectLabProps> = ({
   }
 
   if (demoType === 'blume-benchmark') {
-    const benchmarks = [
-      { name: 'SSD MobileNet v2 (BLUME Core)', mAP50: 85.1, precision: 88.5, mAP50_95: 61.8, fpsCpuOrEdge: 31, highlight: true },
-      { name: 'YOLO Single-Stage Detector', mAP50: 83.5, precision: 86.2, mAP50_95: 59.4, fpsCpuOrEdge: 24, highlight: false },
-      { name: 'Custom Multi-Layer CNN', mAP50: 72.4, precision: 78.6, mAP50_95: 48.5, fpsCpuOrEdge: 14, highlight: false },
-      { name: 'Haar Cascade Baseline', mAP50: 51.2, precision: 58.4, mAP50_95: 29.8, fpsCpuOrEdge: 38, highlight: false },
+    const rows = [
+      { name: 'SSD MobileNet v2 (BLUME Core)', mAP50: 85.1, precision: 88.5, fpsCpuOrEdge: 31, highlight: true },
+      { name: 'YOLO Single-Stage Detector', mAP50: 83.5, precision: 86.2, fpsCpuOrEdge: 24, highlight: false },
+      { name: 'Custom Multi-Layer CNN', mAP50: 72.4, precision: 78.6, fpsCpuOrEdge: 14, highlight: false },
+      { name: 'Haar Cascade Baseline', mAP50: 51.2, precision: 58.4, fpsCpuOrEdge: 38, highlight: false },
     ];
-    const metricLabels = {
+    const meta = {
       mAP50: { label: 'mAP@0.5 (%)', unit: '%', max: 100 },
       precision: { label: 'Precision (%)', unit: '%', max: 100 },
-      mAP50_95: { label: 'mAP@0.5:0.95 (%)', unit: '%', max: 100 },
-      fpsCpuOrEdge: { label: 'Real-Time Throughput (FPS)', unit: ' FPS', max: 45 },
+      fpsCpuOrEdge: { label: 'Throughput (FPS)', unit: ' FPS', max: 45 },
     };
-    const activeMeta = metricLabels[blMetricKey];
 
     return (
-      <div className="rounded-xl border border-slate-800/90 bg-[#070b14] p-4 sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-slate-800/80">
-          <div className="flex items-center gap-2">
-            <Radar className="w-4 h-4 text-violet-400" />
-            <span className="font-mono text-xs uppercase tracking-wider text-violet-300 font-semibold">
-              Published Research Benchmark · IJCRT2305259 (600-Image Weapon & Anomaly Corpus)
-            </span>
+      <div className="rounded-xl border border-border-glass bg-surface-card p-4 sm:p-5">
+        <DisclosureBanner text="Illustrative model comparison values summarized alongside IJCRT2305259. Consult the published PDF for exact original evaluation figures." />
+
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-border-glass">
+          <div className="flex items-center gap-2 text-xs font-semibold text-primary-container">
+            <Radar className="w-4 h-4" />
+            <span>Model Comparison (Illustrative)</span>
           </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            {(Object.keys(metricLabels) as Array<keyof typeof metricLabels>).map((k) => (
+          <div className="flex flex-wrap gap-1.5">
+            {(Object.keys(meta) as Array<keyof typeof meta>).map((k) => (
               <button
                 key={k}
                 type="button"
-                onClick={() => setBlMetricKey(k)}
-                className={`px-2.5 py-1 rounded-md font-mono text-xs transition-colors ${
-                  blMetricKey === k
-                    ? 'bg-violet-500/25 text-violet-200 border border-violet-400/50'
-                    : 'bg-slate-900 text-slate-400 border border-slate-800 hover:text-slate-200'
+                onClick={() => setBlMetric(k)}
+                className={`px-2.5 py-1 rounded-md text-xs font-medium border ${
+                  blMetric === k
+                    ? 'bg-primary-container text-on-accent border-primary-container'
+                    : 'bg-surface-elevated border-border-glass text-text-muted hover:text-text-primary'
                 }`}
               >
-                {metricLabels[k].label}
+                {meta[k].label}
               </button>
             ))}
           </div>
         </div>
 
         <div className="space-y-3">
-          {benchmarks.map((row) => {
-            const val = row[blMetricKey];
-            const pct = Math.min(100, (val / activeMeta.max) * 100);
+          {rows.map((r) => {
+            const val = r[blMetric];
+            const pct = Math.min(100, (val / meta[blMetric].max) * 100);
             return (
               <div
-                key={row.name}
-                className={`p-3 rounded-lg border ${
-                  row.highlight
-                    ? 'bg-violet-950/20 border-violet-500/40'
-                    : 'bg-[#0b1120] border-slate-800/90'
-                }`}
+                key={r.name}
+                className="p-3 rounded-lg bg-surface-elevated border border-border-glass"
               >
-                <div className="flex items-center justify-between text-xs font-mono mb-1.5">
-                  <span className={row.highlight ? 'text-violet-200 font-bold' : 'text-slate-300'}>
-                    {row.name}
+                <div className="flex justify-between text-xs mb-1.5">
+                  <span className={r.highlight ? 'font-semibold text-text-primary' : 'text-text-muted'}>
+                    {r.name}
                   </span>
-                  <span className={row.highlight ? 'text-cyan-300 font-bold' : 'text-slate-400'}>
+                  <span className="font-mono text-primary-container">
                     {val}
-                    {activeMeta.unit}
+                    {meta[blMetric].unit}
                   </span>
                 </div>
-                <div className="w-full h-2 rounded-full bg-slate-900 overflow-hidden">
+                <div className="w-full h-2 rounded-full bg-surface-base overflow-hidden">
                   <div
-                    className={`h-full rounded-full transition-all duration-300 ${
-                      row.highlight
-                        ? 'bg-gradient-to-r from-violet-500 to-cyan-400'
-                        : 'bg-slate-600'
-                    }`}
+                    className={`h-full rounded-full ${r.highlight ? 'bg-primary-container' : 'bg-accent-secondary/60'}`}
                     style={{ width: `${pct}%` }}
                   />
                 </div>
@@ -876,150 +616,87 @@ export const InteractiveProjectLab: React.FC<InteractiveProjectLabProps> = ({
   }
 
   if (demoType === 'aether-dsa-lab') {
-    const city = AETHER_CITIES[aeCityIdx];
     return (
-      <div className="rounded-xl border border-slate-800/90 bg-[#070b14] p-4 sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-slate-800/80">
-          <div className="flex items-center gap-2">
-            <Zap className="w-4 h-4 text-amber-400" />
-            <span className="font-mono text-xs uppercase tracking-wider text-amber-300 font-semibold">
-              AETHER Client DSA (O(1) LRU Cache + KD-Tree) & Psychrometric Telemetry
-            </span>
+      <div className="rounded-xl border border-border-glass bg-surface-card p-4 sm:p-5">
+        <DisclosureBanner text="Real in-browser LRUCache (capacity 2) querying sample weather records. Click cities repeatedly or rotate across 3+ cities to observe genuine hits, misses, and evictions." />
+
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-border-glass">
+          <div className="flex items-center gap-2 text-xs font-semibold text-primary-container">
+            <Zap className="w-4 h-4" />
+            <span>Live LRU Cache Demo (Capacity: 2)</span>
           </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            {AETHER_CITIES.map((c, idx) => (
+          <div className="flex flex-wrap gap-1.5">
+            {AETHER_CITIES.map((c) => (
               <button
                 key={c.city}
                 type="button"
-                onClick={() => {
-                  setAeCityIdx(idx);
-                  setAeCacheHits((h) => h + 1);
-                  setAeSimMode('cache-hit');
-                }}
-                className={`px-2.5 py-1 rounded-md font-mono text-xs transition-colors ${
-                  aeCityIdx === idx
-                    ? 'bg-amber-500/20 text-amber-200 border border-amber-400/50'
-                    : 'bg-slate-900 text-slate-400 border border-slate-800 hover:text-slate-200'
+                onClick={() => handleQueryCity(c)}
+                className={`px-2.5 py-1 rounded-md text-xs font-medium border ${
+                  aeCity.city === c.city
+                    ? 'bg-primary-container text-on-accent border-primary-container'
+                    : 'bg-surface-elevated border-border-glass text-text-muted hover:text-text-primary'
                 }`}
               >
                 {c.city}
               </button>
             ))}
+            <button
+              type="button"
+              onClick={handleResetCache}
+              className="px-2.5 py-1 rounded-md text-xs font-medium border border-border-glass text-text-muted hover:text-text-primary"
+            >
+              Reset Cache
+            </button>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          <div className="lg:col-span-7 rounded-lg border border-slate-800 bg-[#0b1120] p-3.5">
-            <div className="flex items-center justify-between mb-3">
-              <div>
-                <div className="text-sm font-semibold text-white">{city.city}</div>
-                <div className="text-[11px] font-mono text-slate-400">{city.coords} · {city.regime}</div>
-              </div>
-              <span className="px-2.5 py-1 rounded bg-emerald-500/15 border border-emerald-500/30 font-mono text-xs text-emerald-300">
-                LRU Hits: {aeCacheHits} (O(1))
-              </span>
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-              <div className="p-2.5 rounded bg-slate-900 border border-slate-800">
-                <div className="text-[10px] font-mono text-slate-400">Dry-Bulb Temp</div>
-                <div className="text-base font-mono font-bold text-white mt-0.5">{city.tempC}°C</div>
-              </div>
-              <div className="p-2.5 rounded bg-slate-900 border border-slate-800">
-                <div className="text-[10px] font-mono text-slate-400">Stull Wet-Bulb ($T_w$)</div>
-                <div className="text-base font-mono font-bold text-cyan-300 mt-0.5">{city.wetBulbC}°C</div>
-              </div>
-              <div className="p-2.5 rounded bg-slate-900 border border-slate-800">
-                <div className="text-[10px] font-mono text-slate-400">Magnus Dew Point</div>
-                <div className="text-base font-mono font-bold text-indigo-300 mt-0.5">{city.dewPointC}°C</div>
-              </div>
-              <div className="p-2.5 rounded bg-slate-900 border border-slate-800">
-                <div className="text-[10px] font-mono text-slate-400">US AQI Index</div>
-                <div className="text-base font-mono font-bold text-amber-300 mt-0.5">{city.aqi}</div>
-              </div>
-            </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-3 text-xs">
+          <div className="p-3 rounded-lg bg-surface-elevated border border-border-glass">
+            <div className="text-text-muted">Cache Hits</div>
+            <div className="font-mono text-lg font-bold text-accent-success">{aeStats.hits}</div>
           </div>
+          <div className="p-3 rounded-lg bg-surface-elevated border border-border-glass">
+            <div className="text-text-muted">Cache Misses</div>
+            <div className="font-mono text-lg font-bold text-accent-warning">{aeStats.misses}</div>
+          </div>
+          <div className="p-3 rounded-lg bg-surface-elevated border border-border-glass">
+            <div className="text-text-muted">Dry-Bulb Temp</div>
+            <div className="font-mono text-lg font-bold text-text-primary">{aeCity.tempC}°C</div>
+          </div>
+          <div className="p-3 rounded-lg bg-surface-elevated border border-border-glass">
+            <div className="text-text-muted">Sample AQI</div>
+            <div className="font-mono text-lg font-bold text-primary-container">{aeCity.aqi}</div>
+          </div>
+        </div>
 
-          <div className="lg:col-span-5 rounded-lg border border-slate-800 bg-[#0b1120] p-3.5 flex flex-col justify-between">
-            <div>
-              <div className="text-xs font-mono text-slate-300 mb-2">
-                Test UI Resilience & Error Boundary States:
-              </div>
-              <div className="flex flex-wrap gap-1.5 mb-3">
-                <button
-                  type="button"
-                  onClick={() => setAeSimMode('cache-hit')}
-                  className={`px-2 py-1 rounded text-[11px] font-mono border ${
-                    aeSimMode === 'cache-hit'
-                      ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-200'
-                      : 'bg-slate-900 border-slate-800 text-slate-400'
-                  }`}
-                >
-                  O(1) LRU Hit
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAeSimMode('live')}
-                  className={`px-2 py-1 rounded text-[11px] font-mono border ${
-                    aeSimMode === 'live'
-                      ? 'bg-cyan-500/20 border-cyan-500/40 text-cyan-200'
-                      : 'bg-slate-900 border-slate-800 text-slate-400'
-                  }`}
-                >
-                  Open-Meteo NWP
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAeSimMode('boundary-error')}
-                  className={`px-2 py-1 rounded text-[11px] font-mono border ${
-                    aeSimMode === 'boundary-error'
-                      ? 'bg-rose-500/20 border-rose-500/40 text-rose-200'
-                      : 'bg-slate-900 border-slate-800 text-slate-400'
-                  }`}
-                >
-                  HTTP 400 Guard
-                </button>
-              </div>
-
-              <div className="p-2.5 rounded bg-slate-950 border border-slate-800 font-mono text-[11px]">
-                {aeSimMode === 'cache-hit' && (
-                  <span className="text-emerald-300">
-                    [200 CACHE_HIT] Resolved {city.city} from Doubly-Linked LRU Map in 0.02ms. PrefixSum1D ready.
-                  </span>
-                )}
-                {aeSimMode === 'live' && (
-                  <span className="text-cyan-300">
-                    [200 NWP_LIVE] Fetched 24H + 14D forecast via /api/v1/forecast token-bucket gateway.
-                  </span>
-                )}
-                {aeSimMode === 'boundary-error' && (
-                  <span className="text-rose-300">
-                    [400 DATE_OUT_OF_RANGE] Explicit boundary guard: Dates prior to 1950-01-01 (ERA5 limit) rejected gracefully.
-                  </span>
-                )}
-              </div>
-            </div>
+        <div className="p-3 rounded-lg bg-surface-elevated border border-border-glass text-xs space-y-1">
+          <div className="font-mono text-text-primary">{aeStatus}</div>
+          <div className="text-text-muted">
+            Current cache entries (MRU → LRU):{' '}
+            <span className="font-mono text-text-primary">
+              {aeStats.keys.length > 0 ? aeStats.keys.join(' → ') : '(empty)'}
+            </span>
           </div>
         </div>
       </div>
     );
   }
 
-  // Default architecture flow preview for other projects
   return (
-    <div className="rounded-xl border border-slate-800/90 bg-[#070b14] p-4">
-      <div className="text-xs font-mono text-slate-400 mb-3">
-        System Architecture: <span className="text-slate-200">{project.caseStudy.architecture.patternName}</span>
-      </div>
+    <div className="rounded-xl border border-border-glass bg-surface-card p-4 sm:p-5">
+      <DisclosureBanner />
+      <p className="text-xs text-text-muted mb-3">
+        Architecture overview:{' '}
+        <strong className="text-text-primary">{project.caseStudy.architecture.patternName}</strong>
+      </p>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
         {project.caseStudy.architecture.nodes.map((node) => (
-          <div key={node.id} className="p-3 rounded-lg bg-[#0b1120] border border-slate-800">
-            <div className="font-mono text-xs font-semibold text-indigo-300">{node.label}</div>
-            <div className="text-[11px] text-slate-400 mt-1">{node.sublabel}</div>
+          <div key={node.id} className="p-3 rounded-lg bg-surface-elevated border border-border-glass">
+            <div className="font-mono text-xs font-semibold text-primary-container">{node.label}</div>
+            <div className="text-[11px] text-text-muted mt-1">{node.sublabel}</div>
           </div>
         ))}
       </div>
     </div>
   );
 };
-

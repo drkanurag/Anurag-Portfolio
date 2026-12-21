@@ -10,13 +10,13 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: pages
-  cancel-in-progress: true
-
 jobs:
   verify:
+    name: Lint, Typecheck, Test & Build
     runs-on: ubuntu-latest
+    concurrency:
+      group: ci-${{ github.workflow }}-${{ github.ref }}
+      cancel-in-progress: true
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -27,22 +27,50 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+      - name: Security audit (production dependencies)
+        run: npm audit --omit=dev --audit-level=high
       - name: Block unfilled placeholders
         run: |
           if git grep -n "\[FILL" -- src; then
-            echo "Unfilled [FILL] placeholders found"
+            echo "ERROR: Unfilled [FILL] placeholders found"
             exit 1
           fi
-      - run: npm run build
+      - name: Build GitHub Pages website
+        run: npm run build
+        env:
+          VITE_BASE_PATH: /Anurag-Portfolio/
+      - name: Validate production output
+        run: |
+          test -f dist/index.html
+          test -f dist/Anurag_Podder_Resume.pdf
+          test -f dist/favicon.ico
+          test -f dist/robots.txt
+          test -f dist/sitemap.xml
+          if grep -q '/src/main.tsx' dist/index.html; then
+            echo "ERROR: Uncompiled application detected in dist/index.html"
+            exit 1
+          fi
+          if ! grep -q '/Anurag-Portfolio/assets/' dist/index.html; then
+            echo "ERROR: Expected /Anurag-Portfolio/assets/ base path in dist/index.html"
+            exit 1
+          fi
+      - name: Report bundle size
+        run: |
+          echo "### Build Artifact Sizes" >> "$GITHUB_STEP_SUMMARY"
+          du -sh dist dist/assets/* | sed 's/^/- /' >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-pages-artifact@v3
-        if: github.ref == 'refs/heads/main'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:
-          path: ./dist
+          path: dist
 
   deploy:
-    if: github.ref == 'refs/heads/main'
+    name: Deploy to GitHub Pages
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: verify
     runs-on: ubuntu-latest
+    concurrency:
+      group: github-pages-production
+      cancel-in-progress: false
     permissions:
       pages: write
       id-token: write
@@ -52,3 +80,19 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+      - name: Post-deployment smoke test
+        run: |
+          set -e
+          URL="https://drkanurag.github.io/Anurag-Portfolio/"
+          for i in 1 2 3 4 5; do
+            BODY="$(curl -fsSL "$URL" || true)"
+            if [ -n "$BODY" ] && ! echo "$BODY" | grep -q '/src/main.tsx' && echo "$BODY" | grep -q '/Anurag-Portfolio/assets/'; then
+              echo "Smoke test passed on attempt $i: compiled bundle is live."
+              exit 0
+            fi
+            echo "Attempt $i did not yet serve compiled bundle; waiting 10s..."
+            sleep 10
+          done
+          echo "ERROR: Live GitHub Pages URL still serves uncompiled or unreachable HTML."
+          echo "Ensure Settings -> Pages -> Source is set to 'GitHub Actions'."
+          exit 1

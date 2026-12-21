@@ -3,25 +3,28 @@ import type { ProjectCaseStudy } from '../types/portfolio';
 
 const Card: React.FC<{
   kicker: string;
-  kickerClass: string;
   title: string;
   children: React.ReactNode;
-}> = ({ kicker, kickerClass, title, children }) => (
-  <section className="rounded-2xl bg-[#090e1c] border border-slate-800/90 p-6 sm:p-8">
-    <div className={`font-mono text-xs uppercase tracking-widest mb-2 ${kickerClass}`}>{kicker}</div>
-    <h2 className="font-display text-2xl font-bold text-white mb-4">{title}</h2>
+}> = ({ kicker, title, children }) => (
+  <section className="card-surface rounded-2xl p-6 sm:p-8">
+    <p className="text-xs font-semibold uppercase tracking-wider text-accent-secondary mb-1">
+      {kicker}
+    </p>
+    <h2 className="font-display text-2xl font-bold text-text-primary mb-4">{title}</h2>
     {children}
   </section>
 );
 
 const Bullets: React.FC<{ title: string; items: string[] }> = ({ title, items }) => (
   <div>
-    <h3 className="font-mono text-xs uppercase text-slate-400 mb-2.5">{title}</h3>
+    <h3 className="text-xs font-semibold uppercase tracking-wider text-text-muted mb-2.5">
+      {title}
+    </h3>
     <ul className="space-y-2">
       {items.map((item) => (
         <li
           key={item}
-          className="p-3 rounded-xl bg-slate-900/80 border border-slate-800 text-xs text-slate-300"
+          className="p-3 rounded-xl bg-surface-elevated border border-border-glass text-xs text-text-primary leading-relaxed"
         >
           {item}
         </li>
@@ -37,41 +40,46 @@ export const CaseStudyEngineering: React.FC<{ caseStudy: ProjectCaseStudy }> = (
   return (
     <>
       {systemDesign && (
-        <Card kicker="SYSTEM DESIGN & SERVICES" kickerClass="text-indigo-400" title="Requirements, Scale and Trade-offs">
+        <Card kicker="System Design" title="Requirements, Schema & Trade-offs">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <Bullets title="Functional requirements" items={systemDesign.requirements.functional} />
-            <Bullets title="Non-functional requirements" items={systemDesign.requirements.nonFunctional} />
+            <Bullets
+              title="Non-functional requirements"
+              items={systemDesign.requirements.nonFunctional}
+            />
             <Bullets title="API design" items={systemDesign.apiDesign} />
-            <Bullets title="Scaling plan" items={systemDesign.scaling} />
+            <Bullets title="Scaling approach" items={systemDesign.scaling} />
             <Bullets title="Failure handling" items={systemDesign.failureHandling} />
             <div>
-              <h3 className="font-mono text-xs uppercase text-slate-400 mb-2.5">Data model</h3>
-              <p className="p-3 rounded-xl bg-slate-900/80 border border-slate-800 text-xs text-slate-300">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-text-muted mb-2.5">
+                Data model
+              </h3>
+              <p className="p-3 rounded-xl bg-surface-elevated border border-border-glass text-xs text-text-primary leading-relaxed">
                 {systemDesign.dataModel}
               </p>
             </div>
           </div>
 
           {systemDesign.services && systemDesign.services.length > 0 && (
-            <div className="mt-6 overflow-x-auto rounded-xl border border-slate-800">
+            <div className="mt-6 overflow-x-auto rounded-xl border border-border-glass">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="bg-slate-900/95 border-b border-slate-800 font-mono text-slate-400">
-                    <th className="p-3.5">Service</th>
-                    <th className="p-3.5">Responsibility</th>
-                    <th className="p-3.5">Owns data</th>
-                    <th className="p-3.5">Exposes</th>
-                    <th className="p-3.5">Stack</th>
+                  <tr className="bg-surface-elevated border-b border-border-glass text-text-muted">
+                    <th className="p-3 font-semibold">Service</th>
+                    <th className="p-3 font-semibold">Responsibility</th>
+                    <th className="p-3 font-semibold">Owns Data</th>
+                    <th className="p-3 font-semibold">Exposes</th>
+                    <th className="p-3 font-semibold">Stack</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-800/80 bg-[#070b14]">
+                <tbody className="divide-y divide-border-glass bg-surface-card">
                   {systemDesign.services.map((s) => (
-                    <tr key={s.name} className="text-slate-300">
-                      <td className="p-3.5 font-mono font-semibold text-white">{s.name}</td>
-                      <td className="p-3.5">{s.responsibility}</td>
-                      <td className="p-3.5">{s.ownsData}</td>
-                      <td className="p-3.5 font-mono text-cyan-300">{s.exposes}</td>
-                      <td className="p-3.5 font-mono text-indigo-300">{s.techStack}</td>
+                    <tr key={s.name} className="text-text-primary">
+                      <td className="p-3 font-mono font-semibold">{s.name}</td>
+                      <td className="p-3 text-text-muted">{s.responsibility}</td>
+                      <td className="p-3 text-text-muted">{s.ownsData}</td>
+                      <td className="p-3 font-mono text-primary-container">{s.exposes}</td>
+                      <td className="p-3 font-mono text-accent-secondary">{s.techStack}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -80,40 +88,54 @@ export const CaseStudyEngineering: React.FC<{ caseStudy: ProjectCaseStudy }> = (
           )}
 
           <div className="mt-6 space-y-3">
-            <h3 className="font-mono text-xs uppercase text-slate-400">Design trade-offs</h3>
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-text-muted">
+              Design trade-offs
+            </h3>
             {systemDesign.tradeoffs.map((t) => (
-              <div key={t.decision} className="p-4 rounded-xl bg-slate-900/85 border border-slate-800 text-xs space-y-1">
-                <div className="font-display text-sm font-bold text-white">{t.decision}</div>
-                <div className="text-emerald-300"><strong className="font-mono">Chosen: </strong>{t.chosen}</div>
-                <div className="text-amber-300"><strong className="font-mono">Rejected: </strong>{t.rejected}</div>
-                <div className="text-slate-300"><strong className="font-mono">Why: </strong>{t.reason}</div>
+              <div
+                key={t.decision}
+                className="p-4 rounded-xl bg-surface-elevated border border-border-glass text-xs space-y-1.5"
+              >
+                <div className="font-display text-sm font-bold text-text-primary">{t.decision}</div>
+                <div className="text-accent-success">
+                  <strong className="font-semibold">Chosen: </strong>
+                  {t.chosen}
+                </div>
+                <div className="text-accent-warning">
+                  <strong className="font-semibold">Rejected: </strong>
+                  {t.rejected}
+                </div>
+                <div className="text-text-muted">
+                  <strong className="text-text-primary">Why: </strong>
+                  {t.reason}
+                </div>
               </div>
             ))}
           </div>
         </Card>
       )}
 
-      {algorithms && (
-        <Card kicker="ALGORITHMS & DATA STRUCTURES" kickerClass="text-emerald-400" title="Where the Fundamentals Show Up">
-          <div className="overflow-x-auto rounded-xl border border-slate-800">
+      {algorithms && algorithms.length > 0 && (
+        <Card kicker="Data Structures & Algorithms" title="Implementation Fundamentals">
+          <div className="overflow-x-auto rounded-xl border border-border-glass">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="bg-slate-900/95 border-b border-slate-800 font-mono text-slate-400">
-                  <th className="p-3.5">Problem</th>
-                  <th className="p-3.5">Structure / algorithm</th>
-                  <th className="p-3.5">Signature</th>
-                  <th className="p-3.5">Complexity</th>
-                  <th className="p-3.5">Why</th>
+                <tr className="bg-surface-elevated border-b border-border-glass text-text-muted">
+                  <th className="p-3 font-semibold">Problem</th>
+                  <th className="p-3 font-semibold">Structure</th>
+                  <th className="p-3 font-semibold">Signature</th>
+                  <th className="p-3 font-semibold">Complexity</th>
+                  <th className="p-3 font-semibold">Rationale</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800/80 bg-[#070b14]">
+              <tbody className="divide-y divide-border-glass bg-surface-card">
                 {algorithms.map((a) => (
-                  <tr key={a.requirement} className="text-slate-300">
-                    <td className="p-3.5 font-semibold text-white">{a.requirement}</td>
-                    <td className="p-3.5 font-mono text-cyan-300">{a.structure}</td>
-                    <td className="p-3.5 font-mono text-indigo-300">{a.typescriptSignature}</td>
-                    <td className="p-3.5 font-mono text-emerald-300">{a.complexity}</td>
-                    <td className="p-3.5 text-slate-400">{a.rationale}</td>
+                  <tr key={a.requirement}>
+                    <td className="p-3 font-semibold text-text-primary">{a.requirement}</td>
+                    <td className="p-3 font-mono text-primary-container">{a.structure}</td>
+                    <td className="p-3 font-mono text-accent-secondary">{a.typescriptSignature}</td>
+                    <td className="p-3 font-mono text-accent-success">{a.complexity}</td>
+                    <td className="p-3 text-text-muted">{a.rationale}</td>
                   </tr>
                 ))}
               </tbody>
@@ -124,4 +146,3 @@ export const CaseStudyEngineering: React.FC<{ caseStudy: ProjectCaseStudy }> = (
     </>
   );
 };
-

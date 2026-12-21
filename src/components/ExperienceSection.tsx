@@ -1,104 +1,118 @@
 import React from 'react';
+import { Briefcase, ExternalLink, GraduationCap, MapPin, Users } from 'lucide-react';
+import { TIMELINE_ITEMS } from '../data/experience';
+import { TimelineItem } from '../types/portfolio';
+
+const ExperienceCard: React.FC<{ item: TimelineItem }> = ({ item }) => (
+  <article className="relative pl-6 border-l border-border-glass pb-6 last:pb-0">
+    <span
+      className="absolute -left-[5px] top-1.5 w-2.5 h-2.5 rounded-full bg-primary-container"
+      aria-hidden="true"
+    />
+    <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+      <span className="text-xs font-medium text-primary-container">{item.badge}</span>
+      <span className="text-xs font-mono text-text-muted">{item.period}</span>
+    </div>
+    <h4 className="font-display text-base sm:text-lg font-semibold text-text-primary">
+      {item.roleOrDegree}
+    </h4>
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-muted mt-0.5">
+      <span className="font-medium text-text-primary">{item.organization}</span>
+      <span className="inline-flex items-center gap-1">
+        <MapPin className="w-3 h-3 shrink-0" />
+        {item.location}
+      </span>
+    </div>
+    <p className="text-sm text-text-muted mt-2 leading-relaxed">{item.summary}</p>
+    <ul className="list-disc list-inside text-xs text-text-muted mt-2.5 space-y-1">
+      {item.highlights.map((h) => (
+        <li key={h}>{h}</li>
+      ))}
+    </ul>
+    {item.link && (
+      <a
+        href={item.link.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex items-center gap-1.5 text-xs font-medium text-primary-container hover:underline mt-3"
+      >
+        <span>{item.link.label}</span>
+        <ExternalLink className="w-3.5 h-3.5" />
+      </a>
+    )}
+  </article>
+);
 
 export const ExperienceSection: React.FC = () => {
+  const education = TIMELINE_ITEMS.filter((item) => item.category === 'education');
+  const experience = TIMELINE_ITEMS.filter((item) => item.category === 'experience');
+  const leadership = TIMELINE_ITEMS.filter((item) => item.category === 'leadership');
+
   return (
-    <section className="py-space-2xl max-w-[1320px] mx-auto px-space-md sm:px-space-xl" id="experience">
-      <div className="flex flex-col md:flex-row md:items-end justify-between mb-space-xl gap-4 border-b border-border-glass pb-space-md">
+    <section
+      id="experience"
+      className="py-16 sm:py-20 max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 border-t border-border-glass"
+    >
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
         <div>
-          <div className="flex items-center gap-2 text-primary-container font-label-badge text-label-badge mb-1 uppercase tracking-widest">
-            <span className="material-symbols-outlined text-sm">history_edu</span>
-            PEDIGREE &amp; CREDENTIALS // MILESTONES
-          </div>
-          <h2 className="text-headline-lg-mobile md:text-headline-lg font-headline-lg text-text-primary">
-            Academic Degrees &amp; Enterprise Pedigree
+          <p className="text-xs font-semibold uppercase tracking-wider text-primary-container mb-1">
+            Background
+          </p>
+          <h2 className="font-display text-3xl sm:text-4xl font-bold text-text-primary">
+            Education &amp; Experience
           </h2>
         </div>
-        <p className="text-body-sm font-body-sm text-text-muted max-w-md">
-          Dual foundation combining deep software engineering at Mphasis, project management at
-          MEC Tech, and an MBA in AI &amp; Data Science at TAPMI.
+        <p className="text-sm text-text-muted max-w-md">
+          Combining enterprise Java/Spring engineering at Mphasis, project planning at MEC Tech,
+          and an MBA in AI &amp; Data Science at TAPMI Manipal.
         </p>
       </div>
 
-      {/* Education & Career Timeline (Milestones Grid) */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-space-lg" id="milestones">
-        {/* Academic Degrees */}
-        <div className="bg-surface-card/60 border border-border-glass rounded-xl p-space-lg glow-border transition-all">
-          <div className="flex items-center gap-2 mb-space-md text-text-primary text-title-md font-title-md border-b border-border-glass pb-2">
-            <span className="material-symbols-outlined text-primary-container">school</span>
-            <span>Academic Degrees &amp; Specialization</span>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Work Experience */}
+        <div className="card-surface rounded-2xl p-6 sm:p-7">
+          <div className="flex items-center gap-2.5 pb-4 mb-6 border-b border-border-glass">
+            <Briefcase className="w-5 h-5 text-primary-container" />
+            <h3 className="font-display text-lg font-bold text-text-primary">
+              Professional Experience
+            </h3>
           </div>
-
-          <div className="space-y-space-md font-label-code text-label-code">
-            <div className="relative pl-6 border-l border-border-glass">
-              <span className="absolute -left-1.5 top-1.5 w-3 h-3 rounded-full bg-primary-container" />
-              <span className="text-label-badge font-label-badge text-primary-container">
-                POST-GRADUATE DEGREE · 2026–2028
-              </span>
-              <h4 className="text-body-lg font-body-lg text-text-primary font-semibold mt-0.5">
-                MBA in AI &amp; Data Science — TAPMI Manipal
-              </h4>
-              <p className="text-text-muted text-body-sm font-body-sm mt-1 leading-relaxed">
-                T. A. Pai Management Institute (TAPMI), Manipal Academy of Higher Education. Rigorous
-                curriculum in machine learning architectures, statistical modeling, distributed
-                analytics, and AI business strategy.
-              </p>
-            </div>
-
-            <div className="relative pl-6 border-l border-border-glass">
-              <span className="absolute -left-1.5 top-1.5 w-3 h-3 rounded-full bg-secondary" />
-              <span className="text-label-badge font-label-badge text-secondary">
-                UNDERGRADUATE DEGREE · 2019–2023
-              </span>
-              <h4 className="text-body-lg font-body-lg text-text-primary font-semibold mt-0.5">
-                B.Tech in Computer Science &amp; Engineering — SRMIST
-              </h4>
-              <p className="text-text-muted text-body-sm font-body-sm mt-1 leading-relaxed">
-                SRM Institute of Science and Technology. Graduated with{' '}
-                <strong className="text-text-primary font-semibold">First Class with Distinction</strong>{' '}
-                (9.05 CGPA). Core concentration in Data Structures, Algorithms, Distributed Systems,
-                Operating Systems, and Database Internals.
-              </p>
-            </div>
+          <div className="space-y-2">
+            {experience.map((item) => (
+              <ExperienceCard key={item.id} item={item} />
+            ))}
           </div>
         </div>
 
-        {/* Professional Experience Pedigree */}
-        <div className="bg-surface-card/60 border border-border-glass rounded-xl p-space-lg glow-border transition-all">
-          <div className="flex items-center gap-2 mb-space-md text-text-primary text-title-md font-title-md border-b border-border-glass pb-2">
-            <span className="material-symbols-outlined text-tertiary-container">work_history</span>
-            <span>Enterprise Industry Pedigree</span>
-          </div>
-
-          <div className="space-y-space-md font-label-code text-label-code">
-            <div className="relative pl-6 border-l border-border-glass">
-              <span className="absolute -left-1.5 top-1.5 w-3 h-3 rounded-full bg-tertiary-container" />
-              <span className="text-label-badge font-label-badge text-tertiary-container">
-                SOFTWARE ENGINEERING · BANGALORE
-              </span>
-              <h4 className="text-body-lg font-body-lg text-text-primary font-semibold mt-0.5">
-                Mphasis — Associate Software Engineer
-              </h4>
-              <p className="text-text-muted text-body-sm font-body-sm mt-1 leading-relaxed">
-                Engineered robust Java/Spring backend services, optimized enterprise SQL schemas and
-                transaction boundaries, resolving critical API bottlenecks and driving an 18% improvement
-                in data pipeline throughput.
-              </p>
+        {/* Education & Leadership */}
+        <div className="space-y-6">
+          <div className="card-surface rounded-2xl p-6 sm:p-7">
+            <div className="flex items-center gap-2.5 pb-4 mb-6 border-b border-border-glass">
+              <GraduationCap className="w-5 h-5 text-accent-secondary" />
+              <h3 className="font-display text-lg font-bold text-text-primary">Education</h3>
             </div>
-
-            <div className="relative pl-6 border-l border-border-glass">
-              <span className="absolute -left-1.5 top-1.5 w-3 h-3 rounded-full bg-primary-fixed" />
-              <span className="text-label-badge font-label-badge text-primary-fixed">
-                PROJECT MANAGEMENT &amp; OPERATIONS
-              </span>
-              <h4 className="text-body-lg font-body-lg text-text-primary font-semibold mt-0.5">
-                MEC Tech — Project Management
-              </h4>
-              <p className="text-text-muted text-body-sm font-body-sm mt-1 leading-relaxed">
-                Led technical workstream coordination, tracked sprint milestones, managed cross-functional
-                developer and analyst squads, and delivered client-facing milestones on schedule.
-              </p>
+            <div className="space-y-2">
+              {education.map((item) => (
+                <ExperienceCard key={item.id} item={item} />
+              ))}
             </div>
           </div>
+
+          {leadership.length > 0 && (
+            <div className="card-surface rounded-2xl p-6 sm:p-7">
+              <div className="flex items-center gap-2.5 pb-4 mb-5 border-b border-border-glass">
+                <Users className="w-5 h-5 text-accent-success" />
+                <h3 className="font-display text-lg font-bold text-text-primary">
+                  Leadership &amp; Volunteering
+                </h3>
+              </div>
+              <div className="space-y-2">
+                {leadership.map((item) => (
+                  <ExperienceCard key={item.id} item={item} />
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </section>

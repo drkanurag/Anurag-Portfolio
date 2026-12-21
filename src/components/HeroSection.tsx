@@ -1,6 +1,8 @@
 import React from 'react';
-import { CyberneticShaderBackground } from './CyberneticShaderBackground';
+import { ArrowRight, Download, FolderGit2, Mail, MapPin } from 'lucide-react';
+import { PROFILE_DATA } from '../data/profile';
 import { ProjectDomain, ProjectSlug } from '../types/portfolio';
+import { CyberneticShaderBackground } from './CyberneticShaderBackground';
 import portraitImg from '../assets/Design uten navn.png';
 
 interface HeroSectionProps {
@@ -8,189 +10,177 @@ interface HeroSectionProps {
   onOpenCaseStudy: (slug: ProjectSlug) => void;
   onOpenResumeModal: () => void;
   reducedMotion: boolean;
+  theme: 'dark' | 'light';
 }
+
+const CORE_STACK = [
+  'Python',
+  'Java & Spring Boot',
+  'PostgreSQL',
+  'Apache Airflow',
+  'FastAPI',
+  'Fastify',
+  'React & TypeScript',
+  'Docker Compose',
+];
 
 export const HeroSection: React.FC<HeroSectionProps> = ({
   onExploreProjects,
   onOpenResumeModal,
   reducedMotion,
+  theme,
 }) => {
   return (
     <section
       id="hero"
-      className="relative min-h-[90vh] flex items-center justify-center pt-space-2xl pb-space-xl border-b border-border-glass overflow-hidden"
+      className="relative min-h-[calc(100vh-72px)] flex items-center py-14 sm:py-20 border-b border-border-glass overflow-hidden"
     >
-      {/* WebGL Background Shader Injection */}
-      <CyberneticShaderBackground reducedMotion={reducedMotion} />
+      <CyberneticShaderBackground reducedMotion={reducedMotion} theme={theme} />
+      <div className="absolute inset-0 hero-radial-mask pointer-events-none" aria-hidden="true" />
 
-      {/* Subtle Radial Falloff */}
-      <div
-        className="absolute inset-0 bg-radial-gradient from-transparent via-surface-base/80 to-surface-base pointer-events-none"
-        aria-hidden="true"
-      />
+      <div className="relative z-10 w-full max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+          {/* Left column: Value proposition */}
+          <div className="lg:col-span-7 flex flex-col gap-5">
+            <div className="inline-flex w-fit items-center gap-2 px-3 py-1.5 rounded-full bg-surface-card border border-border-glass text-text-muted text-xs font-medium">
+              <span className="w-2 h-2 rounded-full bg-accent-success shrink-0" />
+              <span>AI &amp; Data Science · Software Engineering · TAPMI MBA (2026–2028)</span>
+            </div>
 
-      <div className="relative z-10 max-w-[1320px] mx-auto px-space-md sm:px-space-xl w-full">
-        {/* Operational Status Pill */}
-        <div className="flex justify-start mb-space-md">
-          <div className="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-full bg-surface-card/80 backdrop-blur-md border border-border-glass text-tertiary font-label-badge text-label-badge shadow-[0_0_15px_rgba(0,240,255,0.06)]">
-            <span className="w-2 h-2 rounded-full bg-tertiary-container animate-pulse shadow-[0_0_8px_#65f2b5]" />
-            STATUS: AI &amp; DATA SCIENCE ENGINEER // FULL-STACK SOFTWARE ENGINEERING
-          </div>
-        </div>
-
-        {/* Hero Grid: Typography + Profile Telemetry Box */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-space-xl items-center">
-          {/* Main Pitch Left Column (7 cols) */}
-          <div className="lg:col-span-7 flex flex-col gap-space-md">
-            <h1 className="text-headline-xl-mobile md:text-headline-xl font-headline-xl tracking-tight text-text-primary leading-[1.08]">
+            <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-text-primary leading-[1.08]">
               Building{' '}
-              <span className="bg-gradient-to-r from-primary-container via-secondary to-primary-fixed bg-clip-text text-transparent underline decoration-primary-container/30 decoration-wavy">
-                intelligent systems
-              </span>{' '}
-              that solve real-world problems.
+              <span className="text-primary-container">reliable AI systems</span> and data-driven
+              software.
             </h1>
 
-            <p className="text-body-lg font-body-lg text-text-muted max-w-2xl mt-space-xs leading-relaxed">
-              <span className="text-text-primary font-semibold">Anurag Podder</span> — Software
-              engineer turned AI &amp; Data Science MBA candidate at TAPMI Manipal (2026–2028).
-              Professional engineering background at Mphasis spanning enterprise Java/Spring
-              backends, real-time computer vision systems, and published AI research.
+            <p className="text-base sm:text-lg text-text-muted max-w-2xl leading-relaxed">
+              <span className="text-text-primary font-semibold">{PROFILE_DATA.name}</span> —{' '}
+              {PROFILE_DATA.subheadline}
             </p>
 
-            {/* Quick Action CTA Group */}
-            <div className="flex flex-wrap items-center gap-space-sm pt-space-sm">
+            <p className="text-sm text-text-muted max-w-2xl">
+              {PROFILE_DATA.availability}
+            </p>
+
+            {/* Primary CTAs */}
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <button
+                type="button"
+                onClick={() => onExploreProjects()}
+                className="inline-flex items-center gap-2 px-5 py-3 rounded-lg bg-primary-container text-on-accent text-sm font-semibold hover:opacity-90 transition-opacity"
+              >
+                <FolderGit2 className="w-4 h-4" />
+                <span>View Projects</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+
               <a
                 href="#contact"
-                className="inline-flex items-center gap-2 px-space-md py-3 rounded-DEFAULT bg-primary-container text-surface-base font-label-code text-label-code font-bold shadow-[0_0_20px_rgba(0,240,255,0.35)] hover:shadow-[0_0_28px_rgba(0,240,255,0.6)] active:scale-95 transition-all"
+                className="inline-flex items-center gap-2 px-5 py-3 rounded-lg bg-surface-card border border-border-glass text-text-primary text-sm font-medium hover:border-primary-container hover:text-primary-container transition-colors"
               >
-                <span className="material-symbols-outlined text-[18px]">mail</span>
-                Get in Touch
+                <Mail className="w-4 h-4" />
+                <span>Contact Me</span>
               </a>
 
               <button
                 type="button"
-                onClick={() => onExploreProjects()}
-                className="inline-flex items-center gap-2 px-space-md py-3 rounded-DEFAULT bg-surface-card/75 border border-border-glass text-text-primary font-label-code text-label-code hover:border-glow hover:text-primary-container active:scale-95 transition-all"
-              >
-                <span className="material-symbols-outlined text-[18px]">account_tree</span>
-                Explore Projects
-              </button>
-
-              <button
-                type="button"
                 onClick={onOpenResumeModal}
-                className="inline-flex items-center gap-1.5 px-3 py-3 rounded-DEFAULT bg-surface-container-low/60 border border-outline-variant/40 text-text-muted hover:text-text-primary font-label-code text-label-code transition-colors"
+                className="inline-flex items-center gap-2 px-4 py-3 rounded-lg bg-surface-elevated border border-border-glass text-text-primary text-sm font-medium hover:border-primary-container transition-colors"
               >
-                <span className="material-symbols-outlined text-[16px]">file_download</span>
-                Download Resume [.pdf]
+                <Download className="w-4 h-4 text-primary-container" />
+                <span>Résumé</span>
               </button>
             </div>
 
-            {/* Real Career Highlights Stat Pills */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-space-xs pt-space-md" id="telemetry">
-              <div className="bg-surface-card/70 backdrop-blur-md border border-border-glass p-3 rounded-DEFAULT">
-                <div className="text-title-md font-title-md text-primary-container font-bold">TAPMI</div>
-                <div className="text-label-badge font-label-badge text-text-muted">MBA (AI &amp; DS) 2026–28</div>
+            {/* Verified highlights */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4">
+              <div className="card-surface rounded-lg p-3.5">
+                <div className="font-display text-lg font-bold text-primary-container">TAPMI</div>
+                <div className="text-xs text-text-muted mt-0.5">MBA (AI &amp; DS) · 2026–28</div>
               </div>
-              <div className="bg-surface-card/70 backdrop-blur-md border border-border-glass p-3 rounded-DEFAULT">
-                <div className="text-title-md font-title-md text-tertiary-container font-bold">9.05 CGPA</div>
-                <div className="text-label-badge font-label-badge text-text-muted">B.TECH CSE (DISTINCTION)</div>
+              <div className="card-surface rounded-lg p-3.5">
+                <div className="font-display text-lg font-bold text-accent-success">9.05 CGPA</div>
+                <div className="text-xs text-text-muted mt-0.5">B.Tech CSE, SRMIST</div>
               </div>
-              <div className="bg-surface-card/70 backdrop-blur-md border border-border-glass p-3 rounded-DEFAULT">
-                <div className="text-title-md font-title-md text-secondary font-bold">Mphasis</div>
-                <div className="text-label-badge font-label-badge text-text-muted">SOFTWARE ENGINEER</div>
+              <div className="card-surface rounded-lg p-3.5">
+                <div className="font-display text-lg font-bold text-accent-secondary">Mphasis</div>
+                <div className="text-xs text-text-muted mt-0.5">Ex-Software Engineer</div>
               </div>
-              <div className="bg-surface-card/70 backdrop-blur-md border border-border-glass p-3 rounded-DEFAULT">
-                <div className="text-title-md font-title-md text-primary font-bold">Published</div>
-                <div className="text-label-badge font-label-badge text-text-muted">IJCRT RESEARCH AUTHOR</div>
+              <div className="card-surface rounded-lg p-3.5">
+                <div className="font-display text-lg font-bold text-text-primary">IJCRT</div>
+                <div className="text-xs text-text-muted mt-0.5">Published Author (2023)</div>
               </div>
             </div>
           </div>
 
-          {/* Technical Profile Pod Right Column (5 cols) */}
+          {/* Right column: Profile Card */}
           <div className="lg:col-span-5">
-            <div className="relative bg-surface-card/90 backdrop-blur-xl border border-border-glass p-space-md rounded-xl shadow-[0_20px_40px_rgba(0,0,0,0.65)] glow-border transition-all">
-              {/* Window Header Controls */}
-              <div className="flex items-center justify-between border-b border-border-glass pb-3 mb-space-sm">
-                <div className="flex items-center gap-2">
-                  <span className="w-3 h-3 rounded-full bg-error/70 inline-block" />
-                  <span className="w-3 h-3 rounded-full bg-secondary-container/70 inline-block" />
-                  <span className="w-3 h-3 rounded-full bg-tertiary-container/70 inline-block" />
-                  <span className="ml-2 font-label-code text-label-code text-text-muted">
-                    anurag_profile_spec
-                  </span>
-                </div>
-                <span className="font-label-badge text-label-badge text-primary-container bg-surface-container-high px-2 py-0.5 rounded-DEFAULT">
-                  STATUS: ACTIVE
-                </span>
-              </div>
-
-              {/* Profile Image Container */}
-              <div className="relative overflow-hidden rounded-lg border border-border-glass aspect-video sm:aspect-square max-h-[300px] mb-space-sm bg-surface-container-lowest">
+            <div className="card-surface rounded-2xl p-5 sm:p-6 shadow-card">
+              <div className="relative overflow-hidden rounded-xl border border-border-glass aspect-[4/3] bg-surface-elevated mb-5">
                 <img
-                  alt="Anurag Podder Technical Portrait"
-                  className="w-full h-full object-cover grayscale contrast-125 brightness-90 hover:grayscale-0 transition-all duration-500"
                   src={portraitImg}
+                  alt="Portrait of Anurag Podder"
+                  width={640}
+                  height={480}
+                  className="w-full h-full object-cover object-top"
                 />
-                {/* Monospaced Overlay Readout */}
-                <div className="absolute bottom-2 left-2 right-2 bg-surface-base/90 backdrop-blur-md border border-border-glass p-2 flex justify-between items-center rounded-DEFAULT text-label-code font-label-code">
-                  <span className="text-tertiary-container flex items-center gap-1.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-tertiary-container animate-ping" />
-                    ROLE: AI_SWE_ENGINEER
-                  </span>
-                  <span className="text-text-muted">LOC: BENGALURU, IN</span>
-                </div>
               </div>
 
-              {/* Live Technical Parameters */}
-              <div className="space-y-1.5 font-label-code text-label-code">
-                <div className="flex justify-between py-1 border-b border-outline-variant/30 text-text-muted">
-                  <span>CORE_STACK</span>
-                  <span className="text-text-primary">Python / Java / Spring Boot 3</span>
+              <div className="space-y-3">
+                <div className="flex items-start justify-between gap-2 border-b border-border-glass pb-3">
+                  <div>
+                    <h2 className="font-display text-lg font-bold text-text-primary">
+                      {PROFILE_DATA.name}
+                    </h2>
+                    <p className="text-xs text-text-muted mt-0.5">
+                      {PROFILE_DATA.positioningTitle}
+                    </p>
+                  </div>
+                  <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-surface-elevated border border-border-glass text-[11px] font-medium text-text-muted shrink-0">
+                    <MapPin className="w-3 h-3 text-primary-container" />
+                    India
+                  </span>
                 </div>
-                <div className="flex justify-between py-1 border-b border-outline-variant/30 text-text-muted">
-                  <span>AI_INFERENCE</span>
-                  <span className="text-primary-container">PyTorch / ONNX / OpenCV</span>
-                </div>
-                <div className="flex justify-between py-1 text-text-muted">
-                  <span>DATA_SYSTEMS</span>
-                  <span className="text-secondary">PostgreSQL / Redis / SQL</span>
-                </div>
+
+                <dl className="space-y-2 text-xs">
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-text-muted">Focus Areas</dt>
+                    <dd className="text-text-primary font-medium text-right">
+                      AI/ML · Data Engineering · Backend
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-text-muted">Languages</dt>
+                    <dd className="text-text-primary font-medium text-right">
+                      Python · Java · TypeScript · SQL
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-text-muted">Platforms</dt>
+                    <dd className="text-text-primary font-medium text-right">
+                      PostgreSQL · Airflow · Docker · FastAPI
+                    </dd>
+                  </div>
+                </dl>
               </div>
             </div>
           </div>
         </div>
 
-        {/* Tech Stack Ticker / Floating Badge Matrix */}
-        <div className="mt-space-xl pt-space-md border-t border-border-glass flex flex-wrap items-center justify-between gap-space-sm">
-          <span className="text-label-badge font-label-badge text-text-muted uppercase tracking-wider">
-            ENGINEERED WITH ARCHITECTURAL STACK:
+        {/* Core stack row */}
+        <div className="mt-12 pt-6 border-t border-border-glass flex flex-wrap items-center justify-between gap-3">
+          <span className="text-xs font-medium uppercase tracking-wider text-text-muted">
+            Core Technologies
           </span>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="px-2.5 py-1 rounded-DEFAULT bg-surface-card border border-border-glass text-text-primary font-label-code text-label-code hover:border-glow transition-all">
-              PyTorch
-            </span>
-            <span className="px-2.5 py-1 rounded-DEFAULT bg-surface-card border border-border-glass text-text-primary font-label-code text-label-code hover:border-glow transition-all">
-              TensorFlow
-            </span>
-            <span className="px-2.5 py-1 rounded-DEFAULT bg-surface-card border border-border-glass text-text-primary font-label-code text-label-code hover:border-glow transition-all">
-              Spring Boot
-            </span>
-            <span className="px-2.5 py-1 rounded-DEFAULT bg-surface-card border border-border-glass text-text-primary font-label-code text-label-code hover:border-glow transition-all">
-              FastAPI
-            </span>
-            <span className="px-2.5 py-1 rounded-DEFAULT bg-surface-card border border-border-glass text-text-primary font-label-code text-label-code hover:border-glow transition-all">
-              PostgreSQL
-            </span>
-            <span className="px-2.5 py-1 rounded-DEFAULT bg-surface-card border border-border-glass text-text-primary font-label-code text-label-code hover:border-glow transition-all">
-              Kubernetes
-            </span>
-            <span className="px-2.5 py-1 rounded-DEFAULT bg-surface-card border border-border-glass text-text-primary font-label-code text-label-code hover:border-glow transition-all">
-              OpenCV
-            </span>
-            <span className="px-2.5 py-1 rounded-DEFAULT bg-surface-card border border-border-glass text-primary-container font-label-code text-label-code border-primary-container/40">
-              CUDA
-            </span>
+            {CORE_STACK.map((tech) => (
+              <span
+                key={tech}
+                className="px-2.5 py-1 rounded-md bg-surface-card border border-border-glass text-text-primary font-mono text-xs"
+              >
+                {tech}
+              </span>
+            ))}
           </div>
         </div>
       </div>

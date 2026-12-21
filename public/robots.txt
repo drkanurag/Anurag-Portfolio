@@ -1,4 +1,3 @@
 User-agent: *
 Allow: /
 Sitemap: https://drkanurag.github.io/Anurag-Portfolio/sitemap.xml
-

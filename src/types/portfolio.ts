@@ -1,21 +1,46 @@
 export type ProjectSlug =
+  | 'drishya-ai-labs'
   | 'roadvision-ai'
+  | 'india-weather-pipeline'
   | 'datalens-global'
+  | 'mobiquenza'
   | 'rooted-food-platform'
   | 'blume-research'
   | 'aether-weather'
+  | 'pothole-detection'
+  | 'moviestars'
   | 'newsmag-intelligence'
   | 'omniword-studio'
   | 'rigwise-pc-recommender'
   | 'resucraft-pro'
+  | 'charge-canvas'
+  | 'speedometer'
+  | 'zdownloader'
   | 'juixer-archive';
 
 export type ProjectDomain =
-  | 'AI & Computer Vision'
-  | 'Data & Analytics'
+  | 'AI & Machine Learning'
+  | 'Data Engineering & Analytics'
   | 'Backend & Microservices'
-  | 'Frontend & Web UX'
-  | 'Published Research';
+  | 'Full-Stack Development'
+  | 'Android & Desktop'
+  | 'Research';
+
+export type ProjectMaturity =
+  | 'Active Development'
+  | 'Simulation / Review'
+  | 'Prototype'
+  | 'Deployed'
+  | 'Published Research'
+  | 'Archive';
+
+export type EvidenceStatus =
+  | 'measured'
+  | 'published'
+  | 'documented'
+  | 'simulated'
+  | 'target'
+  | 'unverified';
 
 export type InteractiveDemoType =
   | 'roadvision-inspector'
@@ -23,13 +48,19 @@ export type InteractiveDemoType =
   | 'rooted-schema-kpi'
   | 'blume-benchmark'
   | 'aether-dsa-lab'
+  | 'drishya-alarm-lab'
   | 'architecture-overview';
 
 export interface ProjectMetric {
   label: string;
   value: string;
   detail: string;
-  verified: boolean;
+  /** Legacy compatibility flag derived from evidenceStatus === 'measured' || 'published' */
+  verified?: boolean;
+  evidenceStatus: EvidenceStatus;
+  evidenceUrl?: string;
+  methodology?: string;
+  measuredAt?: string;
 }
 
 export interface ArchitectureNode {
@@ -65,38 +96,6 @@ export interface ProjectRoadmapItem {
   feature: string;
   status: 'Implemented' | 'Planned Next Step';
   notes: string;
-}
-
-export interface ProjectCaseStudy {
-  problem: {
-    headline: string;
-    context: string;
-    painPoints: string[];
-  };
-  solution: {
-    headline: string;
-    summary: string;
-    keyCapabilities: string[];
-  };
-  architecture: {
-    patternName: string;
-    summary: string;
-    nodes: ArchitectureNode[];
-    flows: ArchitectureFlowStep[];
-  };
-  technologyDecisions: TechDecision[];
-  engineeringChallenges: EngineeringChallenge[];
-  results: {
-    summary: string;
-    metrics: ProjectMetric[];
-  };
-  limitationsAndNextSteps: {
-    limitations: string[];
-    roadmap: ProjectRoadmapItem[];
-  };
-  sdlc?: SdlcPhaseNote[];
-  systemDesign?: SystemDesignNotes;
-  algorithms?: DataStructureSpec[];
 }
 
 export interface SdlcPhaseNote {
@@ -139,6 +138,48 @@ export interface SystemDesignNotes {
   services?: ServiceSpec[];
 }
 
+export interface DataStructureSpec {
+  requirement: string;
+  structure: string;
+  typescriptSignature: string;
+  complexity: string;
+  rationale: string;
+}
+
+export interface ProjectCaseStudy {
+  problem: {
+    headline: string;
+    context: string;
+    painPoints: string[];
+  };
+  solution: {
+    headline: string;
+    summary: string;
+    keyCapabilities: string[];
+  };
+  architecture: {
+    patternName: string;
+    summary: string;
+    nodes: ArchitectureNode[];
+    flows: ArchitectureFlowStep[];
+  };
+  technologyDecisions: TechDecision[];
+  engineeringChallenges: EngineeringChallenge[];
+  results: {
+    summary: string;
+    metrics: ProjectMetric[];
+  };
+  limitationsAndNextSteps: {
+    limitations: string[];
+    roadmap: ProjectRoadmapItem[];
+  };
+  personalContribution?: string;
+  testingAndValidation?: string[];
+  sdlc?: SdlcPhaseNote[];
+  systemDesign?: SystemDesignNotes;
+  algorithms?: DataStructureSpec[];
+}
+
 export interface Project {
   slug: ProjectSlug;
   order: number;
@@ -152,10 +193,14 @@ export interface Project {
   domains: ProjectDomain[];
   tags: string[];
   statusBadge: string;
+  maturity: ProjectMaturity;
+  lastUpdated: string;
+  personalContribution?: string;
   accentColor: 'indigo' | 'cyan' | 'emerald' | 'violet' | 'amber';
   interactiveDemoType: InteractiveDemoType;
   links: {
-    github: string;
+    github?: string;
+    githubLabel?: string;
     liveDemo?: string;
     secondaryDemo?: string;
     secondaryDemoLabel?: string;
@@ -242,12 +287,3 @@ export interface ResearchPublication {
   keyFindings: string[];
   limitations: string[];
 }
-
-export interface DataStructureSpec {
-  requirement: string;
-  structure: string;
-  typescriptSignature: string;
-  complexity: string;
-  rationale: string;
-}
-
