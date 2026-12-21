@@ -26,6 +26,10 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
+      - name: Verify generated project summaries
+        run: |
+          npm run generate:summaries
+          git diff --exit-code -- src/data/projectSummaries.ts
       - run: npm test
       - name: Security audit (production dependencies)
         run: npm audit --omit=dev --audit-level=high

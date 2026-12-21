@@ -166,16 +166,30 @@ test('static project entry hydrates interactively and navigates cleanly across r
   await page.getByRole('button', { name: /all projects|projects/i }).first().click();
   await expect(page.locator('h1')).toContainText(/reliable AI systems/i);
 
-  // Homepage -> Filtered catalogue -> Project -> Back restores filters
+  // Homepage -> Filtered catalogue -> Project -> Back restores filters, scroll, and focus
   await page.goto('./#catalogue?domain=Android+%26+Desktop&q=Speedometer');
   const search = page.getByRole('searchbox', { name: /search projects/i });
   await expect(search).toHaveValue('Speedometer');
-  await page.getByRole('link', { name: 'Speedometer', exact: true }).click();
+
+  const speedometerLink = page
+    .locator('#catalogue')
+    .getByRole('link', { name: 'Speedometer', exact: true });
+  await expect(speedometerLink).toBeVisible();
+  await speedometerLink.focus();
+  const scrollBefore = await page.evaluate(() => window.scrollY);
+  await speedometerLink.click();
+
   await expect(page.locator('h1')).toContainText('Speedometer');
   await page.getByRole('button', { name: /all projects|back/i }).first().click();
+
   await expect(page.getByRole('searchbox', { name: /search projects/i })).toHaveValue(
     'Speedometer'
   );
+  await expect(
+    page.locator('#catalogue').getByRole('link', { name: 'Speedometer', exact: true })
+  ).toBeFocused();
+  const scrollAfter = await page.evaluate(() => window.scrollY);
+  expect(Math.abs(scrollAfter - scrollBefore)).toBeLessThan(150);
 
   // 404 route check
   await page.goto('./#/projects/does-not-exist');

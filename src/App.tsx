@@ -75,10 +75,10 @@ export function App() {
     readMotionOverride
   );
 
-  // Preserve last catalogue URL, scroll Y, and trigger link for clean return focus
+  // Preserve last catalogue URL, scroll Y, and stable trigger key for clean return focus after remount
   const lastCatalogueHashRef = useRef<string>('#catalogue');
   const lastScrollYRef = useRef<number>(0);
-  const lastProjectTriggerRef = useRef<HTMLElement | null>(null);
+  const lastProjectTriggerRef = useRef<string | null>(null);
   const pendingScrollTargetRef = useRef<string | null>(
     route.type === 'home' && route.section !== 'hero' ? route.section : null
   );
@@ -208,9 +208,25 @@ export function App() {
 
       if (restoreTriggerFocusRef.current) {
         restoreTriggerFocusRef.current = false;
-        const trigger = lastProjectTriggerRef.current;
-        if (trigger && trigger.isConnected && trigger.offsetParent !== null) {
-          trigger.focus({ preventScroll: true });
+        const triggerKey = lastProjectTriggerRef.current;
+        if (triggerKey) {
+          const escaped =
+            typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+              ? CSS.escape(triggerKey)
+              : triggerKey.replace(/["\\]/g, '\\$&');
+          const trigger = document.querySelector<HTMLElement>(
+            `[data-project-trigger="${escaped}"]`
+          );
+          if (trigger) {
+            trigger.focus({ preventScroll: true });
+          }
+          lastProjectTriggerRef.current = null;
+        } else {
+          // Direct shared-URL visit fallback: move focus to the catalogue/projects section heading
+          const fallbackEl =
+            document.getElementById('catalogue-heading') ||
+            document.getElementById('projects-heading');
+          fallbackEl?.focus({ preventScroll: true });
         }
       }
     });
@@ -298,7 +314,8 @@ export function App() {
     (slug: ProjectSlug) => {
       if (route.type === 'home') {
         lastScrollYRef.current = window.scrollY;
-        lastProjectTriggerRef.current = document.activeElement as HTMLElement | null;
+        const activeElement = document.activeElement as HTMLElement | null;
+        lastProjectTriggerRef.current = activeElement?.dataset.projectTrigger ?? null;
         if (route.section === 'catalogue') {
           lastCatalogueHashRef.current = window.location.hash || '#catalogue';
         }

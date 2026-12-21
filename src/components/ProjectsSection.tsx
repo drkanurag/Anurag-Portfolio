@@ -100,7 +100,11 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({
             <p className="text-xs font-semibold uppercase tracking-wider text-primary-container mb-1">
               Featured Work
             </p>
-            <h2 className="font-display text-3xl sm:text-4xl font-bold text-text-primary">
+            <h2
+              id="projects-heading"
+              tabIndex={-1}
+              className="font-display text-3xl sm:text-4xl font-bold text-text-primary focus:outline-none"
+            >
               Flagship Engineering Projects
             </h2>
           </div>
@@ -138,6 +142,7 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({
 
                       <h3 className="font-display text-xl sm:text-2xl font-bold text-text-primary">
                         <a
+                          data-project-trigger={`featured-${project.slug}-title`}
                           href={buildStaticProjectUrl(project.slug)}
                           onClick={(e) => {
                             if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -181,6 +186,7 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({
 
                     <div className="flex flex-wrap items-center gap-2.5 pt-1">
                       <a
+                        data-project-trigger={`featured-${project.slug}-cta`}
                         href={buildStaticProjectUrl(project.slug)}
                         onClick={(e) => {
                           if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -322,7 +328,11 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({
               <p className="text-xs font-semibold uppercase tracking-wider text-primary-container mb-1">
                 Project Archive
               </p>
-              <h2 className="font-display text-3xl sm:text-4xl font-bold text-text-primary">
+              <h2
+                id="catalogue-heading"
+                tabIndex={-1}
+                className="font-display text-3xl sm:text-4xl font-bold text-text-primary focus:outline-none"
+              >
                 All Projects ({ALL_PROJECTS_COUNT})
               </h2>
             </div>
@@ -484,6 +494,7 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({
 
                       <h3 className="font-display text-lg font-bold text-text-primary">
                         <a
+                          data-project-trigger={`catalogue-${project.slug}-title`}
                           href={buildStaticProjectUrl(project.slug)}
                           onClick={(e) => {
                             if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -517,6 +528,7 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({
 
                       <div className="flex items-center justify-between pt-3 border-t border-border-glass text-xs">
                         <a
+                          data-project-trigger={`catalogue-${project.slug}-cta`}
                           href={buildStaticProjectUrl(project.slug)}
                           onClick={(e) => {
                             if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;

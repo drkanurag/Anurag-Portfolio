@@ -69,7 +69,7 @@ export const TechnicalExpertiseSection: React.FC<TechnicalExpertiseSectionProps>
               <p className="text-xs text-text-muted mb-4 leading-relaxed">{category.description}</p>
 
               <ul className="space-y-3 mt-auto">
-                {category.skills.map((skill) => (
+                {category.skills.map((skill, skillIdx) => (
                   <li key={skill.name} className="text-xs">
                     <div className="font-semibold text-text-primary">{skill.name}</div>
                     <p className="text-text-muted mt-0.5 leading-relaxed">{skill.roleContext}</p>
@@ -81,6 +81,7 @@ export const TechnicalExpertiseSection: React.FC<TechnicalExpertiseSectionProps>
                           return (
                             <a
                               key={slug}
+                              data-project-trigger={`skill-${category.id}-${skillIdx}-${slug}`}
                               href={buildStaticProjectUrl(slug)}
                               onClick={(e) => {
                                 if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;

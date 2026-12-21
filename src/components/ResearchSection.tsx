@@ -60,6 +60,7 @@ export const ResearchSection: React.FC<ResearchSectionProps> = ({ onOpenCaseStud
             </a>
 
             <a
+              data-project-trigger="research-blume-cta"
               href={buildStaticProjectUrl('blume-research')}
               onClick={(e) => {
                 if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
